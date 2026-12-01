@@ -161,7 +161,9 @@
       <li>Não coletamos dados de pagamento, documentos oficiais, endereço físico
         ou CPF/RG.</li>
       <li>Não usamos SDKs de analytics comportamental (Google Analytics, Firebase
-        Analytics, Facebook SDK, Mixpanel etc. não estão integrados).</li>
+        Analytics, Facebook SDK, Mixpanel etc. não estão integrados). Os SDKs do
+        Google que o app usa — mapa e leitor de QR code — coletam dados técnicos
+        e de uso próprios, descritos no §4.</li>
       <li>Não usamos SDKs de publicidade.</li>
       <li>Não rastreamos o usuário entre apps ou dispositivos.</li>
       <li>Não coletamos contatos, agenda, fotos nem áudio.</li>
@@ -176,11 +178,15 @@
       <li><strong>Backend Gather Buddy</strong> (próprio, sob o mesmo controlador): recebe
         nickname, localização, votos, preferências do quiz e — se logado —
         dados de perfil da conta.</li>
-      <li><strong>OpenStreetMap — tile server (<code>tile.openstreetmap.org</code>)</strong>: o mapa
-        exibido no app baixa tiles públicos do OSM. O OSM vê apenas o
-        endereço IP da requisição e o <code>User-Agent</code> (<code>com.gatherbuddy.android</code>).
-        A <a rel="noopener noreferrer" href="https://operations.osmfoundation.org/policies/tiles/">OSM Tile Usage Policy</a>
-        se aplica.</li>
+      <li><strong>Google Maps (mapa da tela de resultados)</strong>: o mapa exibido no app é o
+        Google Maps, desenhado pelo Maps SDK do Google. Para isso o Google recebe
+        o endereço IP, dados do aparelho (modelo, marca, versão do sistema), um
+        identificador pseudônimo do próprio SDK, as interações com o mapa (mover,
+        aproximar) e, se o SDK falhar, registros de erro. A área de mapa pedida
+        corresponde à região do ponto central do grupo e dos lugares sugeridos.
+        O app não mostra nem envia ao mapa a posição individual de ninguém. Ver a
+        <a rel="noopener noreferrer" href="https://developers.google.com/maps/documentation/android-sdk/play-data-disclosure">divulgação de dados do Maps SDK</a>
+        e a <a rel="noopener noreferrer" href="https://policies.google.com/privacy">política de privacidade do Google</a>.</li>
       <li>
       <p><strong>Google Identity Services</strong> (somente se o usuário usar "Entrar com
         Google"): o SDK do Google Sign-In troca com servidores do Google pra
@@ -216,7 +222,7 @@
       enviado ao Google Geocoding API — ou ao Nominatim, na falta dele — para ser
       convertido em coordenadas. Vai só o texto do endereço, sem nickname, token
       ou qualquer identificação de quem buscou.</p>
-      <p>O mapa exibido no app é OpenStreetMap. Não usamos Mapbox nem Apple Maps.</p>
+      <p>O mapa exibido no app é o Google Maps. Não usamos Mapbox nem Apple Maps.</p>
       <h2>5. Permissões do Android</h2>
       <div class="table-wrap"><table>
       <thead>
@@ -244,12 +250,7 @@
       </tr>
       <tr>
       <td><code>ACCESS_NETWORK_STATE</code></td>
-      <td>Detectar queda de conexão para retry do realtime</td>
-      <td>Sim</td>
-      </tr>
-      <tr>
-      <td><code>ACCESS_WIFI_STATE</code></td>
-      <td>Exigida pela biblioteca de mapas (osmdroid)</td>
+      <td>Detectar queda de conexão para retry do realtime; usada também pelo mapa</td>
       <td>Sim</td>
       </tr>
       <tr>
