@@ -32,7 +32,8 @@
       haveCode: "Recebeu um código?",
       codePlaceholder: "Ex: Q5YTS0",
       enter: "Entrar na sessão",
-      footer: "Gather Buddy"
+      footer: "Gather Buddy",
+      privacy: "Privacidade"
     },
     en: {
       inviteTitle: "You're invited",
@@ -56,7 +57,8 @@
       haveCode: "Got a code?",
       codePlaceholder: "e.g. Q5YTS0",
       enter: "Join session",
-      footer: "Gather Buddy"
+      footer: "Gather Buddy",
+      privacy: "Privacy"
     }
   };
 

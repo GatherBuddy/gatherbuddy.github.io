@@ -57,6 +57,26 @@ Cuidados que valem manter:
 - **CORS.** O backend só aceita esta origem se `APP_ALLOWED_ORIGINS` tiver `https://gatherbuddy.github.io`
   (é o default do deploy).
 
+## Páginas legais (`/privacidade/` e `/excluir-conta/`)
+
+A Google Play pede as duas: o endereço da política de privacidade e um link
+web onde a pessoa pede a exclusão da conta.
+
+- `/privacidade/` é gerada a partir do `PRIVACY_POLICY.md` do repositório do
+  app — o texto mora lá. Depois de mudar o Markdown:
+
+  ```bash
+  pip install markdown
+  python3 tools/render_policy.py ../gather-buddy-android/PRIVACY_POLICY.md
+  ```
+
+- `/excluir-conta/` é escrita à mão, aqui.
+
+O nome de quem responde pelos dados e o e-mail de contato **não** estão no
+HTML: vêm de `legal.controller` e `legal.contact`, em `assets/config.js`. Com
+os dois vazios as páginas mostram "Página em preparação" e "a definir".
+Preencha antes de informar esses endereços na Play Console.
+
 ## Fazer o link abrir direto no app (Android App Links)
 
 Enquanto o arquivo abaixo não existir, o link abre esta página primeiro — funciona, com um toque a mais.
