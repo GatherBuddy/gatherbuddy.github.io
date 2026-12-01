@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a0b0d">
+  <meta name="color-scheme" content="dark">
+  <title>Gather Buddy</title>
+  <meta name="description" content="O ponto de encontro justo pra todo mundo: cada um diz de onde vai sair, o app acha o meio do caminho e o grupo escolhe o lugar.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Gather Buddy">
+  <meta property="og:title" content="Gather Buddy">
+  <meta property="og:description" content="O ponto de encontro justo pra todo mundo.">
+  <meta property="og:image" content="https://gatherbuddy.github.io/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+  <main>
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>Gather Buddy</a>
+
+    <h1 data-t="homeTitle">O ponto de encontro justo pra todo mundo</h1>
+    <p data-t="homeBody">Cada um diz de onde vai sair, o app acha o meio do caminho e o grupo escolhe o lugar junto.</p>
+
+    <div class="card">
+      <ol class="steps">
+        <li data-t="step1">Alguém cria a sessão e manda o link para o grupo.</li>
+        <li data-t="step2">Cada pessoa informa de onde vai sair e o que está a fim.</li>
+        <li data-t="step3">O app sugere lugares no meio do caminho e o grupo vota.</li>
+      </ol>
+    </div>
+
+    <a class="btn btn-primary" data-play-link data-t="getApp" href="#" hidden>Baixar na Google Play</a>
+    <p class="note" data-coming-soon data-t="comingSoon" hidden>Ainda não tem o app? Ele chega em breve à Google Play.</p>
+
+    <form class="card" id="code-form" autocomplete="off">
+      <div class="label" data-t="haveCode">Recebeu um código?</div>
+      <input type="text" id="code-input" maxlength="10" inputmode="text" autocapitalize="characters"
+             spellcheck="false" aria-label="Código da sessão" data-t-placeholder="codePlaceholder" placeholder="Ex: Q5YTS0">
+      <button class="btn btn-ghost" type="submit" data-t="enter">Entrar na sessão</button>
+    </form>
+  </main>
+  <footer data-t="footer">Gather Buddy</footer>
+
+  <script src="/assets/site.js"></script>
+  <script>GatherBuddySite.initHome(document, window);</script>
+</body>
+</html>
