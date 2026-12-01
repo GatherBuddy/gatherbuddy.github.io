@@ -12,6 +12,10 @@
   var API = ((global.GatherBuddyConfig && global.GatherBuddyConfig.apiBase) || "").replace(/\/+$/, "");
   var POLL_MS = 5000;
   var CATEGORIES = ["BAR", "RESTAURANT", "CAFE", "MUSIC", "DANCE", "CINEMA", "THEATRE", "BOWLING"];
+  // Mesmas opções e padrões da tela de criar sessão do app Android.
+  var RADII = [500, 1000, 2000, 5000];
+  var DEFAULT_RADIUS = 2000;
+  var PLACES_LIMIT = 5;
 
   var TEXT = {
     pt: {
@@ -26,7 +30,33 @@
       namePlaceholder: "Ex: Ana",
       join: "Entrar",
       joining: "Entrando…",
-      privacy: "Seu nome e o ponto de partida que você informar vão para o servidor do Gather Buddy e ficam visíveis para quem tem o código desta sessão.",
+      privacy: "Seu nome e o ponto de partida que você informar vão para o servidor do Gather Buddy. Quem tem o código desta sessão vê seu nome e só a região aproximada de onde você sai.",
+      createTitle: "Criar uma sessão",
+      createBody: "Você cria, manda o link para o grupo e cada um diz de onde vai sair. Ninguém precisa instalar nada.",
+      radiusLabel: "Procurar lugares em até",
+      create: "Criar sessão",
+      creating: "Criando…",
+      createInstead: "Criar uma sessão",
+      hostWaitingTitle: "Chame o grupo",
+      hostWaitingBody: "Mande o link. Quando todo mundo tiver dito de onde sai, busque os lugares.",
+      inviteLabel: "Link do convite",
+      copyLink: "Copiar link",
+      linkCopied: "Link copiado",
+      shareLink: "Compartilhar",
+      shareText: "Bora escolher onde a gente se encontra? Entra aqui:",
+      findPlaces: "Buscar lugares",
+      finding: "Buscando…",
+      missingLocations: "Falta a localização de: {0}.",
+      hostResultsBody: "Marque o que você topa e envie. Depois é você quem fecha o lugar.",
+      hostVotedTitle: "Feche o lugar",
+      hostVotedBody: "Votaram {0} de {1}. Dá para esperar o resto ou fechar agora.",
+      likesOne: "1 pessoa topa",
+      likesMany: "{0} pessoas topam",
+      likesNone: "Ninguém marcou ainda",
+      pinHere: "Fechar aqui",
+      pinning: "Fechando…",
+      shareFinal: "Compartilhar o combinado",
+      shareFinalText: "Fechado: {0}. Os detalhes estão aqui:",
       locationTitle: "De onde você vai sair?",
       locationBody: "O ponto de encontro é calculado a partir do ponto de partida de cada um.",
       useGps: "Usar minha localização",
@@ -101,7 +131,33 @@
       namePlaceholder: "e.g. Ana",
       join: "Join",
       joining: "Joining…",
-      privacy: "Your name and the starting point you provide go to the Gather Buddy server and are visible to anyone with this session's code.",
+      privacy: "Your name and the starting point you provide go to the Gather Buddy server. Anyone with this session's code sees your name and only the rough area you're leaving from.",
+      createTitle: "Create a session",
+      createBody: "You create it, send the link to the group and everyone says where they're leaving from. Nobody has to install anything.",
+      radiusLabel: "Look for places within",
+      create: "Create session",
+      creating: "Creating…",
+      createInstead: "Create a session",
+      hostWaitingTitle: "Bring the group in",
+      hostWaitingBody: "Send the link. Once everyone has said where they're leaving from, search for places.",
+      inviteLabel: "Invite link",
+      copyLink: "Copy link",
+      linkCopied: "Link copied",
+      shareLink: "Share",
+      shareText: "Let's pick where to meet. Join here:",
+      findPlaces: "Search for places",
+      finding: "Searching…",
+      missingLocations: "Still missing a location: {0}.",
+      hostResultsBody: "Mark what works for you and send. Then you make the final pick.",
+      hostVotedTitle: "Make the final pick",
+      hostVotedBody: "{0} of {1} have voted. You can wait for the rest or decide now.",
+      likesOne: "1 person is in",
+      likesMany: "{0} people are in",
+      likesNone: "No one picked this yet",
+      pinHere: "Pick this one",
+      pinning: "Saving…",
+      shareFinal: "Share the plan",
+      shareFinalText: "It's settled: {0}. Details here:",
       locationTitle: "Where are you leaving from?",
       locationBody: "The meeting point is calculated from everyone's starting point.",
       useGps: "Use my location",
@@ -287,6 +343,7 @@
     var headers = { Accept: "application/json" };
     if (opts.body !== undefined) headers["Content-Type"] = "application/json";
     if (opts.token) headers["X-Participant-Token"] = opts.token;
+    if (opts.hostToken) headers["X-Host-Token"] = opts.hostToken;
     return fetchFn(API + path, {
       method: method,
       headers: headers,
@@ -337,8 +394,21 @@
     return fmt(t.farApart, Math.round(spread.maxDistanceMeters / 1000));
   }
 
-  /** Em que tela o convidado está, a partir do que o servidor diz. */
+  /** Quantas pessoas marcaram "topo" em cada lugar: externalId -> número. */
+  function likeCounts(session) {
+    var votes = session.placeVotes || {};
+    var counts = {};
+    Object.keys(votes).forEach(function (pid) {
+      (votes[pid] || []).forEach(function (v) {
+        if (v && v.direction === "LIKE") counts[v.externalId] = (counts[v.externalId] || 0) + 1;
+      });
+    });
+    return counts;
+  }
+
+  /** Em que tela a pessoa está, a partir do que o servidor diz. */
   function currentView(state) {
+    if (state.creating) return "create";
     if (state.missing) return "missing";
     if (!state.session) return "loading";
     var mine = me(state);
@@ -386,10 +456,16 @@
 
     var storage = win.localStorage;
     var fetchFn = win.fetch.bind(win);
-    var code = parseCode(new URLSearchParams(win.location.search || "").get("c") || "");
+    var params = new URLSearchParams(win.location.search || "");
+    var code = parseCode(params.get("c") || "");
+    var creating = !code && params.has("new");
     var state = {
       code: code,
-      missing: !code,
+      creating: creating,
+      missing: !code && !creating,
+      radius: DEFAULT_RADIUS,
+      draftName: null,
+      copied: null,   // "invite" | "final": qual link acabou de ser copiado
       session: null,
       search: null,
       saved: code ? loadSaved(storage, code) : null,
@@ -474,10 +550,88 @@
       }).catch(fail);
     }
 
+    // ---- quem criou a sessão
+
+    function isHost() { return !!(state.saved && state.saved.hostToken); }
+    function inviteLink() { return win.location.origin + "/j/?c=" + encodeURIComponent(state.code); }
+    function sessionLink() { return win.location.origin + "/s/?c=" + encodeURIComponent(state.code); }
+
+    function createSession(nickname) {
+      state.busy = "create";
+      state.error = null;
+      state.draftName = nickname;
+      render();
+      api("POST", "/api/v1/group-sessions", {
+        body: { hostNickname: nickname, radiusMeters: state.radius, suggestedCategories: [], placesLimit: PLACES_LIMIT }
+      }).then(function (res) {
+        state.code = res.session.id;
+        state.saved = {
+          participantId: res.hostParticipantId,
+          participantToken: res.hostParticipantToken,
+          hostToken: res.hostToken,
+          nickname: nickname
+        };
+        persist();
+        try { storage.setItem("gb.nickname", nickname); } catch (e) { /* segue */ }
+        state.creating = false;
+        state.busy = null;
+        // A URL passa a ser a da sessão: recarregar a página não cria outra.
+        try { win.history.replaceState(null, "", "/s/?c=" + encodeURIComponent(state.code)); } catch (e) { /* segue */ }
+        return setSession(res.session).then(render);
+      }).catch(fail);
+    }
+
+    function finalize() {
+      state.busy = "finalize";
+      state.error = null;
+      render();
+      api("POST", sessionPath("/finalize"), { hostToken: state.saved.hostToken }).then(function (res) {
+        state.busy = null;
+        state.search = res.searchSession;
+        return setSession(res.groupSession).then(render);
+      }).catch(fail);
+    }
+
+    function pin(externalId) {
+      state.busy = "pin:" + externalId;
+      state.error = null;
+      render();
+      api("POST", sessionPath("/pinned-place"), { hostToken: state.saved.hostToken, body: { externalId: externalId } })
+        .then(function (session) {
+          state.busy = null;
+          return setSession(session).then(render);
+        })
+        .catch(fail);
+    }
+
+    function copyText(text, which) {
+      var clipboard = win.navigator.clipboard;
+      if (!clipboard || !clipboard.writeText) return;
+      clipboard.writeText(text).then(function () {
+        state.copied = which;
+        render();
+        win.setTimeout(function () {
+          if (state.copied === which) { state.copied = null; render(); }
+        }, 2000);
+      }, function () { /* sem permissão: o link continua visível na tela */ });
+    }
+
+    /** Abre o compartilhamento do aparelho; sem ele, copia texto + link. */
+    function shareOrCopy(text, url, which) {
+      if (win.navigator.share) {
+        win.navigator.share({ text: text, url: url }).catch(function () { /* cancelou */ });
+      } else {
+        copyText(text + " " + url, which);
+      }
+    }
+
     function sendLocation(point, label) {
       return api("POST", participantPath("/location"), { token: state.saved.participantToken, body: { location: point } })
         .then(function (session) {
           state.saved.locationLabel = label;
+          // O servidor só devolve o ponto arredondado (~1 km) — é o que os
+          // outros veem. Pra distância "de você" guardamos o exato aqui.
+          state.saved.myPoint = { latitude: point.latitude, longitude: point.longitude };
           persist();
           state.editingLocation = false;
           state.busy = null;
@@ -578,6 +732,59 @@
       ];
     }
 
+    function viewCreate() {
+      var remembered = "";
+      try { remembered = storage.getItem("gb.nickname") || ""; } catch (e) { remembered = ""; }
+      var input = h(doc, "input", {
+        class: "text", type: "text", id: "nickname", maxlength: "40", autocomplete: "nickname",
+        placeholder: t.namePlaceholder, value: state.draftName !== null ? state.draftName : remembered
+      });
+      var submit = function () {
+        var name = input.value.trim();
+        if (name) createSession(name); else input.focus();
+      };
+      input.addEventListener("keydown", function (e) { if (e.key === "Enter") submit(); });
+      var chips = RADII.map(function (r) {
+        return h(doc, "button", {
+          class: "chip", type: "button", text: formatDistance(r, lang), "data-radius": String(r),
+          "aria-pressed": state.radius === r ? "true" : "false",
+          onclick: function (e) {
+            state.radius = r;
+            var all = e.currentTarget.parentNode.children;
+            for (var i = 0; i < all.length; i++) all[i].setAttribute("aria-pressed", all[i] === e.currentTarget ? "true" : "false");
+          }
+        });
+      });
+      return [
+        title(t.createTitle), para(t.createBody),
+        h(doc, "div", { class: "card stack" }, [
+          h(doc, "label", { class: "field-label", for: "nickname", text: t.nameLabel }),
+          input,
+          h(doc, "div", { class: "field-label", text: t.radiusLabel }),
+          h(doc, "div", { class: "chips" }, chips),
+          errorBox(),
+          button(state.busy === "create" ? t.creating : t.create, "btn-primary", submit, state.busy === "create")
+        ]),
+        h(doc, "p", { class: "note", text: t.privacy })
+      ];
+    }
+
+    function createLink() {
+      return h(doc, "a", { class: "btn btn-ghost", href: "/s/?new=1", text: t.createInstead, "data-action": "create" });
+    }
+
+    function inviteCard() {
+      var link = inviteLink();
+      return h(doc, "div", { class: "card stack", id: "invite-card" }, [
+        h(doc, "div", { class: "label", text: t.inviteLabel }),
+        h(doc, "div", { class: "invite-link", id: "invite-link", text: link.replace(/^https?:\/\//, "") }),
+        button(state.copied === "invite" ? t.linkCopied : t.copyLink, "btn-ghost", function () { copyText(link, "invite"); }),
+        win.navigator.share ? button(t.shareLink, "btn-ghost", function () {
+          win.navigator.share({ text: t.shareText, url: link }).catch(function () { /* cancelou */ });
+        }) : null
+      ]);
+    }
+
     function viewLocation() {
       var busy = !!state.busy;
       var input = h(doc, "input", { class: "text", type: "text", id: "address", maxlength: "256", autocomplete: "street-address", placeholder: t.addressPlaceholder });
@@ -642,22 +849,34 @@
     function viewWaiting() {
       var warning = spreadWarning(t, state.session);
       var label = state.saved.locationLabel;
+      var host = isHost();
+      var missing = (state.session.participants || [])
+        .filter(function (p) { return !p.location; })
+        .map(function (p) { return p.nickname; });
       return [
-        title(t.waitingTitle), para(t.waitingBody),
+        title(host ? t.hostWaitingTitle : t.waitingTitle), para(host ? t.hostWaitingBody : t.waitingBody),
+        host ? inviteCard() : null,
         warning ? h(doc, "div", { class: "notice", text: warning }) : null,
         peopleList(),
         h(doc, "p", { class: "note", text: label ? fmt(t.usingAddress, label) : t.usingGps }),
         errorBox(),
+        host && missing.length ? h(doc, "p", { class: "note", id: "missing-locations", text: fmt(t.missingLocations, missing.join(", ")) }) : null,
+        host ? h(doc, "button", {
+          class: "btn btn-primary", type: "button", id: "find-places",
+          text: state.busy === "finalize" ? t.finding : t.findPlaces,
+          onclick: finalize, disabled: !!state.busy || missing.length > 0
+        }) : null,
         button(t.changeLocation, "btn-ghost", function () { state.editingLocation = true; state.error = null; render(); })
       ];
     }
 
-    function placeCard(place, mine, votable, isFinal) {
+    function placeCard(place, mine, votable, isFinal, hostTools) {
       var metas = [];
       var address = placeAddress(place);
       var bits = [t.cat[place.category] || place.category];
       if (place.extra && place.extra.rating) bits.push(fmt(t.rating, place.extra.rating));
-      if (mine && mine.location) bits.push(fmt(t.fromYou, formatDistance(distanceMeters(mine.location, place.location), lang)));
+      var from = mine && mine.location ? (state.saved && state.saved.myPoint) || mine.location : null;
+      if (from) bits.push(fmt(t.fromYou, formatDistance(distanceMeters(from, place.location), lang)));
       metas.push(h(doc, "div", { class: "meta", text: bits.join(" · ") }));
       if (address) metas.push(h(doc, "div", { class: "meta", text: address }));
 
@@ -674,6 +893,17 @@
           });
         };
         actions = h(doc, "div", { class: "actions" }, [make("LIKE", t.like), make("DISLIKE", t.dislike)]);
+      }
+      if (hostTools) {
+        var n = hostTools.likes;
+        metas.push(h(doc, "div", { class: "meta likes" + (n === 0 ? " none" : ""), text: n === 0 ? t.likesNone : n === 1 ? t.likesOne : fmt(t.likesMany, n) }));
+        var pinning = state.busy === "pin:" + place.externalId;
+        actions = h(doc, "div", { class: "actions" }, [
+          h(doc, "button", {
+            class: "chip", type: "button", "data-action": "pin", text: pinning ? t.pinning : t.pinHere,
+            onclick: function () { pin(place.externalId); }, disabled: !!state.busy
+          })
+        ]);
       }
       return h(doc, "div", { class: "place" + (isFinal ? " final" : "") }, [
         h(doc, "h2", { text: place.name || t.cat[place.category] || "" }),
@@ -712,8 +942,24 @@
           : fmt(t.emptySearched, formatDistance(search.radiusMeters, lang));
         return [title(t.emptyTitle, true), para(why)];
       }
-      var head = voted ? [title(t.votesSentTitle, true), para(t.votesSentBody)] : [title(t.resultsTitle, true), para(t.resultsBody)];
-      var cards = places.map(function (p) { return placeCard(p, mine, !voted, false); });
+      var host = isHost();
+      var head;
+      var cards;
+      if (voted && host) {
+        // Quem criou a sessão vê o placar e fecha o lugar, com os mais votados primeiro.
+        var counts = likeCounts(state.session);
+        var voters = (state.session.participants || []).filter(function (p) { return !p.addedByHost; }).length;
+        var votedSoFar = Object.keys(state.session.placeVotes || {}).length;
+        var ranked = places.map(function (p, i) { return { place: p, index: i, likes: counts[p.externalId] || 0 }; })
+          .sort(function (a, b) { return b.likes - a.likes || a.index - b.index; });
+        head = [title(t.hostVotedTitle, true), para(fmt(t.hostVotedBody, votedSoFar, voters))];
+        cards = ranked.map(function (r) { return placeCard(r.place, mine, false, false, { likes: r.likes }); });
+      } else {
+        head = voted
+          ? [title(t.votesSentTitle, true), para(t.votesSentBody)]
+          : [title(t.resultsTitle, true), para(host ? t.hostResultsBody : t.resultsBody)];
+        cards = places.map(function (p) { return placeCard(p, mine, !voted, false); });
+      }
       return head.concat([
         searchNotes(),
         h(doc, "div", { class: "stack" }, cards),
@@ -748,6 +994,11 @@
         link(t.ride, rideUrl(place), "ride", false),
         link(t.call, phoneUrl(place), "call", false),
         link(t.website, websiteUrl(place), "website", false),
+        h(doc, "button", {
+          class: "btn btn-ghost", type: "button", "data-action": "share",
+          text: state.copied === "final" ? t.linkCopied : t.shareFinal,
+          onclick: function () { shareOrCopy(fmt(t.shareFinalText, place.name || ""), sessionLink(), "final"); }
+        }),
         names.length ? h(doc, "div", { class: "card" }, [
           h(doc, "div", { class: "label", text: t.going + " (" + names.length + ")" }),
           h(doc, "ul", { class: "people" }, names.map(function (n) {
@@ -760,9 +1011,10 @@
     function render() {
       var view = currentView(state);
       var parts;
-      if (view === "missing") parts = [title(t.notFoundTitle, true), para(t.notFoundBody)];
+      if (view === "create") parts = viewCreate();
+      else if (view === "missing") parts = [title(t.notFoundTitle, true), para(t.notFoundBody), createLink()];
       else if (view === "loading") parts = [title(t.loading, true), errorBox()];
-      else if (view === "closed") parts = [title(t.closedTitle, true), para(t.closedBody)];
+      else if (view === "closed") parts = [title(t.closedTitle, true), para(t.closedBody), createLink()];
       else if (view === "pending") parts = [title(t.pendingTitle, true), para(t.pendingBody)];
       else if (view === "join") parts = viewJoin();
       else if (view === "location") parts = viewLocation();
@@ -798,7 +1050,8 @@
     rideUrl: rideUrl,
     phoneUrl: phoneUrl,
     websiteUrl: websiteUrl,
-    currentView: currentView
+    currentView: currentView,
+    likeCounts: likeCounts
   };
 
   if (typeof document !== "undefined" && document.getElementById("app")) {

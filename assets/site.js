@@ -33,7 +33,8 @@
       codePlaceholder: "Ex: Q5YTS0",
       enter: "Entrar na sessão",
       footer: "Gather Buddy",
-      privacy: "Privacidade"
+      privacy: "Privacidade",
+      createSession: "Criar uma sessão"
     },
     en: {
       inviteTitle: "You're invited",
@@ -58,7 +59,8 @@
       codePlaceholder: "e.g. Q5YTS0",
       enter: "Join session",
       footer: "Gather Buddy",
-      privacy: "Privacy"
+      privacy: "Privacy",
+      createSession: "Create a session"
     }
   };
 

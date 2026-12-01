@@ -61,6 +61,12 @@
         o backend envia aos provedores de busca de lugares (ver §4) apenas o
         ponto médio do grupo (centroide). Numa sessão com um único
         participante, o centroide coincide com a localização dele.</li>
+      <li><strong>O que os outros participantes veem:</strong> só uma posição aproximada —
+        arredondada para uma grade de cerca de 1 km —, usada para mostrar quanto
+        cada pessoa anda até os lugares sugeridos. O ponto exato fica no backend
+        e não é enviado a ninguém. Vale notar: numa sessão de duas pessoas, o
+        ponto médio permite a cada uma estimar de onde a outra sai — é inerente
+        ao cálculo do meio do caminho.</li>
       <li><strong>Onde fica armazenada:</strong> apenas na sessão de grupo, que expira em 24h.
         O resultado da busca guarda só o centroide, nunca a posição de cada
         participante.</li>
@@ -137,14 +143,17 @@
       <li><strong>Ao sair ("Logout"):</strong> tokens são apagados do dispositivo e o
         <code>refreshToken</code> é revogado no backend.</li>
       </ul>
-      <h3>2.7 Versão web para convidados</h3>
-      <p>Quem recebe um convite pode participar pelo navegador, em
+      <h3>2.7 Versão web</h3>
+      <p>Dá para criar uma sessão ou entrar numa pelo navegador, em
       <code>gatherbuddy.github.io</code>, sem instalar o app. A versão web trata os mesmos dados
       de uma sessão descritos acima — nome (§2.1), ponto de partida (§2.2) e votos
-      (§2.3) — e os envia ao mesmo backend. O token de participante da sessão fica no
-      armazenamento local do navegador (<code>localStorage</code>) até a sessão expirar. A
-      versão web não usa cookies nem ferramentas de rastreamento ou analytics, e não
-      oferece login nem histórico.</p>
+      (§2.3) — e os envia ao mesmo backend.</p>
+      <p>No armazenamento local do navegador (<code>localStorage</code>) ficam: os tokens da sessão
+      (§2.4), o endereço digitado e o ponto de partida informado — apagados quando a
+      página é aberta de novo depois de a sessão expirar — e o último nome usado, que
+      fica até o usuário limpar os dados do navegador. A versão web não usa cookies
+      nem ferramentas de rastreamento ou analytics, e não oferece login nem
+      histórico.</p>
       <h2>3. Dados que o app <strong>NÃO</strong> coleta</h2>
       <ul>
       <li>Não coletamos senhas. Autenticação opcional é via Google Sign-In

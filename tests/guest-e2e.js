@@ -56,7 +56,7 @@ const CALIFORNIA = { latitude: 37.4219983, longitude: -122.084 };
   await page.goto(`${SITE}/s/?c=${code.toLowerCase()}`);
   await waitView(page, 'join');
   ok('entrar: pede o nome', (await page.textContent('h1')) === 'Entrar na sessão');
-  ok('entrar: aviso de privacidade visível', (await page.textContent('.note')).includes('visíveis para quem tem o código'));
+  ok('entrar: aviso de privacidade visível', (await page.textContent('.note')).includes('só a região aproximada de onde você sai'));
 
   // nome vazio não entra
   await page.click('button.btn-primary');
@@ -79,9 +79,15 @@ const CALIFORNIA = { latitude: 37.4219983, longitude: -122.084 };
   await waitView(page, 'prefs');
   let s = (await call('GET', `/api/v1/group-sessions/${code}`)).json;
   let ana = s.participants.find((p) => p.nickname === 'Ana');
-  ok('GPS: backend recebeu a posição do navegador',
-    ana && Math.abs(ana.location.latitude - SP_PINHEIROS.latitude) < 1e-6 && Math.abs(ana.location.longitude - SP_PINHEIROS.longitude) < 1e-6,
+  // O snapshot é público: devolve o ponto arredondado (~1 km), nunca o exato.
+  ok('GPS: backend recebeu a posição do navegador e só devolve a região',
+    ana && ana.location.latitude === -23.57 && ana.location.longitude === -46.7,
     JSON.stringify(ana && ana.location));
+  ok('GPS: o ponto exato fica guardado só neste navegador',
+    await page.evaluate((c) => {
+      const saved = JSON.parse(localStorage.getItem('gb.session.' + c));
+      return saved.myPoint.latitude === -23.567 && saved.myPoint.longitude === -46.702;
+    }, code));
 
   // ---- preferências (opcional)
   await page.click('button.chip:has-text("Bar")');

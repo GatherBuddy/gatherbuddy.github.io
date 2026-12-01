@@ -28,9 +28,11 @@ HTML, CSS e JavaScript puros: sem build, sem dependências, sem rastreamento.
 
 O código aceito tem de 4 a 10 letras ou números. Qualquer outra coisa em `c=` cai em "convite incompleto".
 
-## Cliente web de convidados (`/s/`)
+## Cliente web (`/s/`)
 
-Quem foi convidado e não tem o app (iPhone, computador, ou só não quer instalar) faz tudo pelo navegador:
+Dá para usar o Gather Buddy inteiro pelo navegador — iPhone, computador, ou quem só não quer instalar.
+
+**Quem foi convidado** (`/s/?c=CODIGO`):
 
 1. entra com um nome;
 2. informa de onde vai sair — a localização do navegador ou um endereço digitado;
@@ -39,7 +41,17 @@ Quem foi convidado e não tem o app (iPhone, computador, ou só não quer instal
 5. marca "Topo" / "Não topo" nos lugares e envia;
 6. vê o lugar escolhido, com link para o Google Maps.
 
-O que **não** tem: criar sessão, ser host, login, histórico, fotos e mapa. É só o papel de convidado.
+**Quem cria a sessão** (`/s/?new=1`, o botão "Criar uma sessão" da página inicial):
+
+1. dá um nome e escolhe o raio da busca — a URL vira a da sessão, então recarregar não cria outra;
+2. informa de onde sai, como todo mundo;
+3. copia ou compartilha o link do convite e acompanha quem já entrou;
+4. busca os lugares quando todos têm localização (o botão fica travado e diz quem falta);
+5. vota e, no placar ("2 pessoas topam"), fecha o lugar.
+
+O token de host fica no `localStorage` desse navegador: só ele busca e fecha.
+
+O que **não** tem no navegador: incluir pessoas por endereço, login, histórico, fotos e mapa.
 
 **Card do combinado.** Depois que o host fixa o lugar, o mesmo endereço (`/s/?c=CODIGO`) mostra o
 combinado para qualquer pessoa com o link, mesmo quem não participou: lugar, quando, quem vai e os
@@ -52,8 +64,11 @@ Cuidados que valem manter:
   apontar o cliente para outro servidor. A `Content-Security-Policy` de `s/index.html` repete o mesmo
   endereço em `connect-src`; **mudou um, mude o outro** (há um teste que confere).
 - **Nada de HTML vindo de fora.** Nomes de participantes e de lugares entram na página como texto.
-- **Credencial no navegador.** O token de participante fica no `localStorage`, por sessão, para a página
-  poder ser recarregada. Some quando a sessão expira (o backend responde 404).
+- **Credencial no navegador.** Os tokens (de participante e, para quem criou, de host) ficam no
+  `localStorage`, por sessão, para a página poder ser recarregada. Somem quando a sessão expira (o
+  backend responde 404).
+- **Ponto de partida.** O backend só devolve o ponto de cada pessoa arredondado (~1 km). O exato de quem
+  está usando fica no `localStorage` dele, só para a distância "de você".
 - **CORS.** O backend só aceita esta origem se `APP_ALLOWED_ORIGINS` tiver `https://gatherbuddy.github.io`
   (é o default do deploy).
 
@@ -131,9 +146,16 @@ python3 tests/overpass_stub.py
 node tests/guest-e2e.js
 ```
 
-O script faz o papel do host por HTTP (cria, inclui participante, finaliza, fixa o lugar) e confere, no
-navegador do convidado, cada tela — incluindo nome malicioso exibido como texto, GPS negado e sessão
-encerrada ou inexistente.
+```bash
+node tests/host-e2e.js
+```
+
+`guest-e2e.js`: o script faz o papel do host por HTTP (cria, inclui participante, finaliza, fixa o lugar)
+e confere, no navegador do convidado, cada tela — incluindo nome malicioso exibido como texto, GPS negado
+e sessão encerrada ou inexistente.
+
+`host-e2e.js`: o inverso. O navegador cria a sessão, convida, busca, vota e fecha o lugar; o script faz a
+convidada por HTTP e confere que sem o token de host o backend recusa buscar e fechar.
 
 ## Ver no navegador
 

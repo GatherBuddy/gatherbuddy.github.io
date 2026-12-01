@@ -358,3 +358,15 @@ footer a { color: var(--ink3); }
 
 .prose th { color: var(--ink1); font-weight: 700; background: var(--bg1); }
 .prose tr:last-child td { border-bottom: 0; }
+
+/* Cliente web: link do convite e placar de quem criou a sessão. */
+.invite-link {
+  color: var(--ink1);
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.place .meta.likes { color: var(--accent); font-weight: 600; }
+.place .meta.likes.none { color: var(--ink3); font-weight: 400; }
+.chip[disabled] { opacity: 0.5; cursor: default; }
