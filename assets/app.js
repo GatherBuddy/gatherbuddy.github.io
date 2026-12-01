@@ -72,6 +72,13 @@
       finalTitle: "Lugar escolhido",
       finalWhen: "Quando: {0}",
       openMaps: "Abrir no Google Maps",
+      directions: "Como chegar",
+      ride: "Pedir Uber",
+      call: "Ligar",
+      website: "Site",
+      going: "Quem vai",
+      pendingTitle: "O grupo ainda está escolhendo",
+      pendingBody: "A busca já foi feita e o lugar final ainda não foi fechado. Esta página mostra o combinado assim que ele sair.",
       fromYou: "{0} de você",
       rating: "Nota {0}",
       attribution: "Dados dos lugares: Google Maps",
@@ -140,6 +147,13 @@
       finalTitle: "Chosen place",
       finalWhen: "When: {0}",
       openMaps: "Open in Google Maps",
+      directions: "Directions",
+      ride: "Get an Uber",
+      call: "Call",
+      website: "Website",
+      going: "Who's going",
+      pendingTitle: "The group is still choosing",
+      pendingBody: "The search is done and the final place hasn't been picked yet. This page shows the plan as soon as it's set.",
       fromYou: "{0} from you",
       rating: "Rated {0}",
       attribution: "Place data: Google Maps",
@@ -199,6 +213,38 @@
     var url = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(query);
     if (id.indexOf("google/") === 0) url += "&query_place_id=" + encodeURIComponent(id.slice(7));
     return url;
+  }
+
+  /** Rota até o lugar no Google Maps, saindo de onde a pessoa estiver. */
+  function directionsUrl(place) {
+    var id = String(place.externalId || "");
+    var url = "https://www.google.com/maps/dir/?api=1&destination=" +
+      encodeURIComponent(place.location.latitude + "," + place.location.longitude);
+    if (id.indexOf("google/") === 0) url += "&destination_place_id=" + encodeURIComponent(id.slice(7));
+    return url;
+  }
+
+  /** Abre o Uber com o lugar como destino (link universal: app, ou site sem o app). */
+  function rideUrl(place) {
+    return "https://m.uber.com/ul/?action=setPickup&pickup=my_location" +
+      "&dropoff[latitude]=" + encodeURIComponent(place.location.latitude) +
+      "&dropoff[longitude]=" + encodeURIComponent(place.location.longitude) +
+      (place.name ? "&dropoff[nickname]=" + encodeURIComponent(place.name) : "");
+  }
+
+  /** `tel:` só com dígitos e `+`; null se o lugar não tem telefone utilizável. */
+  function phoneUrl(place) {
+    var x = place.extra || {};
+    var digits = String(x.phone || x["contact:phone"] || "").replace(/[^0-9+]/g, "");
+    return digits.length >= 8 ? "tel:" + digits : null;
+  }
+
+  /** Site do lugar, sempre http(s) — o dado vem de terceiros. */
+  function websiteUrl(place) {
+    var x = place.extra || {};
+    var raw = String(x.website || x["contact:website"] || "").split(";")[0].trim();
+    if (!raw || /\s/.test(raw)) return null;
+    return /^https?:\/\//i.test(raw) ? raw : "https://" + raw;
   }
 
   function isGooglePlace(place) {
@@ -296,7 +342,13 @@
     if (state.missing) return "missing";
     if (!state.session) return "loading";
     var mine = me(state);
-    if (!mine) return state.session.status === "OPEN" ? "join" : "closed";
+    if (!mine) {
+      if (state.session.status === "OPEN") return "join";
+      // Sessão encerrada vista por quem não participou: é o "card do
+      // combinado" — o link que o grupo repassa com o lugar escolhido.
+      if (state.session.pinnedPlaceExternalId) return "final";
+      return state.session.resultSessionId ? "pending" : "closed";
+    }
     if (state.session.status === "OPEN") {
       if (!mine.location || state.editingLocation) return "location";
       if (!state.saved.prefsDone) return "prefs";
@@ -392,11 +444,13 @@
     function schedulePoll() {
       win.clearTimeout(timer);
       var view = currentView(state);
-      var live = view === "waiting" || view === "voted" || view === "results" || view === "location" || view === "prefs";
+      var live = view === "waiting" || view === "voted" || view === "results" || view === "location" ||
+        view === "prefs" || view === "pending";
       if (!live || doc.hidden) return;
       timer = win.setTimeout(function () {
         // Não redesenha por cima de quem está digitando ou escolhendo.
-        var quiet = currentView(state) === "waiting" || currentView(state) === "voted";
+        var now = currentView(state);
+        var quiet = now === "waiting" || now === "voted" || now === "pending";
         api("GET", sessionPath()).then(setSession).then(function () {
           if (quiet || currentView(state) !== view) render(); else schedulePoll();
         }, function (err) {
@@ -678,11 +732,28 @@
       var when = state.session.scheduledFor
         ? new Date(state.session.scheduledFor).toLocaleString(lang === "pt" ? "pt-BR" : "en", { dateStyle: "full", timeStyle: "short" })
         : null;
+      var link = function (label, href, action, primary) {
+        return href ? h(doc, "a", {
+          class: "btn " + (primary ? "btn-primary" : "btn-ghost"), href: href, text: label,
+          target: "_blank", rel: "noopener noreferrer", "data-action": action
+        }) : null;
+      };
+      var names = (state.session.participants || []).map(function (p) { return p.nickname; });
       return [
         title(t.finalTitle, true),
         when ? para(fmt(t.finalWhen, when)) : null,
         placeCard(place, me(state), false, true),
-        attribution([place])
+        attribution([place]),
+        link(t.directions, directionsUrl(place), "directions", true),
+        link(t.ride, rideUrl(place), "ride", false),
+        link(t.call, phoneUrl(place), "call", false),
+        link(t.website, websiteUrl(place), "website", false),
+        names.length ? h(doc, "div", { class: "card" }, [
+          h(doc, "div", { class: "label", text: t.going + " (" + names.length + ")" }),
+          h(doc, "ul", { class: "people" }, names.map(function (n) {
+            return h(doc, "li", {}, [h(doc, "span", { class: "who", text: n })]);
+          }))
+        ]) : null
       ];
     }
 
@@ -692,6 +763,7 @@
       if (view === "missing") parts = [title(t.notFoundTitle, true), para(t.notFoundBody)];
       else if (view === "loading") parts = [title(t.loading, true), errorBox()];
       else if (view === "closed") parts = [title(t.closedTitle, true), para(t.closedBody)];
+      else if (view === "pending") parts = [title(t.pendingTitle, true), para(t.pendingBody)];
       else if (view === "join") parts = viewJoin();
       else if (view === "location") parts = viewLocation();
       else if (view === "prefs") parts = viewPrefs();
@@ -722,6 +794,10 @@
     formatDistance: formatDistance,
     placeAddress: placeAddress,
     mapsUrl: mapsUrl,
+    directionsUrl: directionsUrl,
+    rideUrl: rideUrl,
+    phoneUrl: phoneUrl,
+    websiteUrl: websiteUrl,
     currentView: currentView
   };
 

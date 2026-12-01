@@ -167,11 +167,35 @@ const CALIFORNIA = { latitude: 37.4219983, longitude: -122.084 };
   ok('sem erro de console durante o fluxo', consoleErrors.length === 0, consoleErrors.join(' | '));
   ok('nenhum alert em todo o fluxo', dialogs === 0);
 
-  // ---- quem abre uma sessão já encerrada sem ter entrado
+  // ---- ações do combinado (pra quem participou)
+  const actions = await page.$$eval('#app a[data-action]', (els) => els.map((e) => e.getAttribute('data-action')));
+  ok('final: botões de como chegar e de pedir carro', actions.includes('directions') && actions.includes('ride'), JSON.stringify(actions));
+  const dir = await page.getAttribute('a[data-action="directions"]', 'href');
+  ok('final: rota aponta pro lugar', /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=-23\.5\d+%2C-46\.6\d+$/.test(dir), dir);
+  ok('final: lugar sem telefone/site não mostra esses botões', !actions.includes('call') && !actions.includes('website'));
+  const going = await page.$$eval('#app .people .who', (els) => els.map((e) => e.textContent));
+  ok('final: lista quem vai', JSON.stringify(going) === JSON.stringify(['Dani', 'Ana']), JSON.stringify(going));
+
+  // ---- card do combinado: quem abre o link sem ter participado vê o lugar escolhido
   const other = await (await newGuest()).newPage();
   await other.goto(`${SITE}/s/?c=${code}`);
-  await waitView(other, 'closed');
-  ok('sessão encerrada: avisa em vez de pedir nome', (await other.textContent('h1')) === 'Esta sessão já foi encerrada');
+  await waitView(other, 'final');
+  ok('combinado: quem não participou vê o lugar escolhido', (await other.textContent('h1')) === 'Lugar escolhido' && (await other.$$('.place.final')).length === 1);
+  ok('combinado: sem pedir nome nem localização', (await other.$$('#app input')).length === 0);
+  ok('combinado: sem "de você" pra quem não informou localização', !(await other.textContent('.place.final')).includes('de você'));
+  if (process.env.GB_SHOTS) await other.screenshot({ path: process.env.GB_SHOTS + '/combinado.png', fullPage: true });
+
+  // ---- sessão finalizada mas ainda sem lugar fixado, vista de fora
+  const created3 = (await call('POST', '/api/v1/group-sessions', { body: { hostNickname: 'Host', radiusMeters: 2000, placesLimit: 0, hostLocation: SP_CENTRO } })).json;
+  await call('POST', `/api/v1/group-sessions/${created3.session.id}/finalize`, { headers: { 'X-Host-Token': created3.hostToken } });
+  await other.goto(`${SITE}/s/?c=${created3.session.id}`);
+  await waitView(other, 'pending');
+  ok('sem lugar fixado ainda: avisa que o grupo está escolhendo', (await other.textContent('h1')) === 'O grupo ainda está escolhendo');
+  const pick3 = (await call('GET', `/api/v1/group-sessions/${created3.session.id}`)).json;
+  const search3 = (await call('GET', `/api/v1/sessions/${pick3.resultSessionId}`)).json;
+  await call('POST', `/api/v1/group-sessions/${created3.session.id}/pinned-place`, { headers: { 'X-Host-Token': created3.hostToken }, body: { externalId: search3.places[0].externalId } });
+  await waitView(other, 'final', 20000);
+  ok('combinado aparece sozinho quando o host fixa o lugar', true);
 
   // ---- código que não existe / sem código
   await other.goto(`${SITE}/s/?c=ZZZZ99`);

@@ -41,6 +41,11 @@ Quem foi convidado e não tem o app (iPhone, computador, ou só não quer instal
 
 O que **não** tem: criar sessão, ser host, login, histórico, fotos e mapa. É só o papel de convidado.
 
+**Card do combinado.** Depois que o host fixa o lugar, o mesmo endereço (`/s/?c=CODIGO`) mostra o
+combinado para qualquer pessoa com o link, mesmo quem não participou: lugar, quando, quem vai e os
+botões "Como chegar", "Pedir Uber" e, quando o lugar tem, "Ligar" e "Site". É o que o app compartilha
+em "Compartilhar combinado". Os botões levam `data-action` para um dia dar para contar cliques.
+
 Cuidados que valem manter:
 
 - **Um backend só.** O endereço vem de `assets/config.js` e nunca da URL da página — um link não pode
