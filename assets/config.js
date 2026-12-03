@@ -9,7 +9,7 @@
 window.GatherBuddyConfig = window.GatherBuddyConfig || {
   apiBase: "https://gather-buddy-backend-460604659492.southamerica-east1.run.app",
   legal: {
-    controller: "",
-    contact: ""
+    controller: "Daniel Bolsonaro Vaz Filho",
+    contact: "danielfilho8@gmail.com"
   }
 };
