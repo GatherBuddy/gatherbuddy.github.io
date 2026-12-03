@@ -19,8 +19,9 @@
       copied: "Código copiado",
       getApp: "Baixar na Google Play",
       comingSoon: "Ainda não tem o app? Ele chega em breve à Google Play.",
-      notInstalled: "Não achamos o Gather Buddy neste aparelho. Instale o app e toque de novo em “Abrir no app”, ou digite o código acima na tela inicial dele.",
-      androidOnly: "Por enquanto o Gather Buddy só existe para Android. Abra este link num celular Android para entrar na sessão.",
+      notInstalled: "Não achamos o Gather Buddy neste aparelho. Você pode entrar pelo navegador, aqui embaixo, sem instalar nada.",
+      androidOnly: "O app do Gather Buddy por enquanto é só para Android — mas dá para participar pelo navegador, sem instalar nada.",
+      joinWeb: "Entrar pelo navegador",
       invalidTitle: "Convite incompleto",
       invalidBody: "Este link não tem um código de sessão válido. Peça para quem convidou mandar o link de novo.",
       homeTitle: "O ponto de encontro justo pra todo mundo",
@@ -31,7 +32,9 @@
       haveCode: "Recebeu um código?",
       codePlaceholder: "Ex: Q5YTS0",
       enter: "Entrar na sessão",
-      footer: "Gather Buddy"
+      footer: "Gather Buddy",
+      privacy: "Privacidade",
+      createSession: "Criar uma sessão"
     },
     en: {
       inviteTitle: "You're invited",
@@ -42,8 +45,9 @@
       copied: "Code copied",
       getApp: "Get it on Google Play",
       comingSoon: "Don't have the app yet? It's coming soon to Google Play.",
-      notInstalled: "We couldn't find Gather Buddy on this device. Install the app and tap “Open in the app” again, or type the code above on its home screen.",
-      androidOnly: "For now Gather Buddy is Android-only. Open this link on an Android phone to join the session.",
+      notInstalled: "We couldn't find Gather Buddy on this device. You can join in the browser, right below, with nothing to install.",
+      androidOnly: "The Gather Buddy app is Android-only for now — but you can take part in the browser, with nothing to install.",
+      joinWeb: "Join in the browser",
       invalidTitle: "Incomplete invite",
       invalidBody: "This link has no valid session code. Ask whoever invited you to send it again.",
       homeTitle: "A fair meeting point for everyone",
@@ -54,7 +58,9 @@
       haveCode: "Got a code?",
       codePlaceholder: "e.g. Q5YTS0",
       enter: "Join session",
-      footer: "Gather Buddy"
+      footer: "Gather Buddy",
+      privacy: "Privacy",
+      createSession: "Create a session"
     }
   };
 
@@ -78,6 +84,11 @@
 
   function inviteUrl(origin, code) {
     return origin + "/j/?c=" + encodeURIComponent(code);
+  }
+
+  /** Cliente web de convidados: participa da sessão sem instalar o app. */
+  function webClientUrl(code) {
+    return "/s/?c=" + encodeURIComponent(code);
   }
 
   /**
@@ -157,6 +168,11 @@
     var cameBack = new URLSearchParams(win.location.search || "").get("app") === "0";
     show(doc.getElementById("not-installed"), android && cameBack);
 
+    // Sem o app (ou fora do Android) o caminho principal é o navegador.
+    var web = doc.getElementById("join-web");
+    web.setAttribute("href", webClientUrl(code));
+    web.className = "btn " + (android && !cameBack ? "btn-ghost" : "btn-primary");
+
     var copy = doc.getElementById("copy-code");
     copy.addEventListener("click", function () {
       var done = function () {
@@ -189,6 +205,7 @@
     parseCode: parseCode,
     codeFromLocation: codeFromLocation,
     inviteUrl: inviteUrl,
+    webClientUrl: webClientUrl,
     intentUrl: intentUrl,
     language: language,
     isAndroid: isAndroid,
