@@ -90,14 +90,32 @@ const CALIFORNIA = { latitude: 37.4219983, longitude: -122.084 };
     }, code));
 
   // ---- preferências (opcional)
-  await page.click('button.chip:has-text("Bar")');
-  await page.click('button.chip:has-text("Café")');
-  ok('preferências: chips marcados', (await page.getAttribute('button.chip:has-text("Bar")', 'aria-pressed')) === 'true');
+  ok('preferências: título', (await page.textContent('h1')) === 'O que vocês querem fazer?');
+  // "O que fazer" aceita várias respostas
+  await page.click('[data-category="BAR"]');
+  await page.click('[data-category="CAFE"]');
+  await page.click('[data-category="RESTAURANT"]');
+  await page.click('[data-category="RESTAURANT"]'); // marcou e desmarcou
+  ok('preferências: várias opções marcadas ao mesmo tempo',
+    (await page.getAttribute('[data-category="BAR"]', 'aria-pressed')) === 'true' &&
+    (await page.getAttribute('[data-category="CAFE"]', 'aria-pressed')) === 'true' &&
+    (await page.getAttribute('[data-category="RESTAURANT"]', 'aria-pressed')) === 'false');
+  ok('preferências: opção diz o que fazer, não o tipo de lugar', (await page.textContent('[data-category="BAR"]')) === 'Beber');
+  // clima e gasto: uma resposta só; a nova substitui; tocar de novo desmarca
+  await page.click('[data-pref="vibe:party"]');
+  await page.click('[data-pref="vibe:chill"]');
+  ok('preferências: clima tem uma resposta só', (await page.locator('[data-pref^="vibe:"][aria-pressed="true"]').count()) === 1 &&
+    (await page.getAttribute('[data-pref="vibe:chill"]', 'aria-pressed')) === 'true');
+  await page.click('[data-pref="budget:high"]');
+  await page.click('[data-pref="budget:high"]');
+  ok('preferências: tocar de novo desmarca (tanto faz)', (await page.locator('[data-pref^="budget:"][aria-pressed="true"]').count()) === 0);
+  await page.click('[data-pref="budget:mid"]');
   await page.click('button.btn-primary');
   await waitView(page, 'waiting');
   s = (await call('GET', `/api/v1/group-sessions/${code}`)).json;
   ana = s.participants.find((p) => p.nickname === 'Ana');
   ok('preferências: votos chegaram no backend', JSON.stringify([...ana.votes].sort()) === JSON.stringify(['BAR', 'CAFE']), JSON.stringify(ana.votes));
+  ok('preferências: clima e gasto chegaram no backend', ana.preferences && ana.preferences.vibe === 'chill' && ana.preferences.budget === 'mid', JSON.stringify(ana.preferences));
 
   // ---- espera: lista de participantes
   const people = await page.$$eval('.people li .who', (els) => els.map((e) => e.textContent));
@@ -145,12 +163,34 @@ const CALIFORNIA = { latitude: 37.4219983, longitude: -122.084 };
   const names = await page.$$eval('.place h2', (els) => els.map((e) => e.textContent));
   ok('resultados: os três lugares', names.length === 3 && names.includes('Bar do Teste') && names.includes('Café da Esquina'), JSON.stringify(names));
   ok('resultados: HTML no nome do lugar vira texto', names.includes('Restaurante <b>Negrito</b>') && (await page.$$('.place h2 b')).length === 0);
+  ok('resultados: avisa que entraram outros tipos de lugar', (await page.textContent('.notice')).includes('estes são de outros tipos'), await page.textContent('.notice'));
   const firstMeta = await page.textContent('.place:first-child .meta');
   ok('resultados: categoria e distância de mim', /km de você| m de você/.test(firstMeta), firstMeta);
   const maps = await page.getAttribute('.place:first-child a', 'href');
   ok('resultados: link do Google Maps', maps.startsWith('https://www.google.com/maps/search/?api=1&query='), maps);
   ok('resultados: link abre em outra aba sem referrer', (await page.getAttribute('.place:first-child a', 'rel')) === 'noopener noreferrer');
   ok('resultados: sem atribuição do Google pra lugares do OSM', (await page.$('.attribution')) === null);
+
+  // ---- avisos e detalhes que dependem do que a busca devolve (resposta alterada no caminho)
+  await page.route('**/api/v1/sessions/*', async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.anchorDistanceMeters = 12300;
+    json.categoriesRelaxed = false;
+    json.places[0].extra = { ...json.places[0].extra, rating: '4.6', userRatingCount: '1812', openNow: 'true' };
+    json.places[1].extra = { ...json.places[1].extra, rating: '4.2', userRatingCount: '0', openNow: 'false' };
+    await route.fulfill({ response, json });
+  });
+  await page.reload();
+  await waitView(page, 'results', 20000);
+  ok('polo: aviso com a distância até a região com opções', (await page.textContent('.notice')).includes('a 12,3 km'), await page.textContent('.notice'));
+  const metas = await page.$$eval('.place', (els) => els.map((e) => e.querySelector('.meta').textContent));
+  ok('card: nota, número de avaliações e aberto agora', metas[0].includes('Nota 4,6 (1.812 avaliações)') && metas[0].includes('Aberto agora'), metas[0]);
+  ok('card: sem avaliações não mostra contagem; mostra fechado agora', metas[1].includes('Nota 4,2') && !metas[1].includes('avaliações') && metas[1].includes('Fechado agora'), metas[1]);
+  ok('card: lugar sem esses dados segue como antes', !metas[2].includes('Nota') && !metas[2].includes('agora'), metas[2]);
+  await page.unroute('**/api/v1/sessions/*');
+  await page.reload();
+  await waitView(page, 'results', 20000);
 
   // ---- vota
   await page.click('.place:nth-of-type(1) button.chip:has-text("Topo")');

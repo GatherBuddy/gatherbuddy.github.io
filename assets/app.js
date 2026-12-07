@@ -11,7 +11,10 @@
 
   var API = ((global.GatherBuddyConfig && global.GatherBuddyConfig.apiBase) || "").replace(/\/+$/, "");
   var POLL_MS = 5000;
-  var CATEGORIES = ["BAR", "RESTAURANT", "CAFE", "MUSIC", "DANCE", "CINEMA", "THEATRE", "BOWLING"];
+  // Mesma ordem e mesmos valores do quiz do app Android.
+  var CATEGORIES = ["RESTAURANT", "BAR", "CAFE", "DANCE", "MUSIC", "CINEMA", "THEATRE", "BOWLING"];
+  var VIBES = ["chill", "party", "fancy", "casual"];
+  var BUDGETS = ["low", "mid", "high"];
   // Mesmas opções e padrões da tela de criar sessão do app Android.
   var RADII = [500, 1000, 2000, 5000];
   var DEFAULT_RADIUS = 2000;
@@ -68,8 +71,15 @@
       addressNotFound: "Não achamos esse endereço. Tente incluir número, bairro ou cidade.",
       gpsDenied: "O navegador não liberou a localização. Você pode digitar um endereço.",
       gpsUnavailable: "Não conseguimos pegar sua localização. Tente de novo ou digite um endereço.",
-      prefsTitle: "O que você está a fim?",
-      prefsBody: "Opcional. Ajuda a escolher os lugares que aparecem para o grupo.",
+      prefsTitle: "O que vocês querem fazer?",
+      prefsBody: "Tudo opcional. Suas respostas entram na escolha dos lugares do grupo.",
+      doLabel: "Marque tudo que você topa",
+      vibeLabel: "Qual é o clima?",
+      budgetLabel: "Até quanto você topa gastar?",
+      budgetHint: "Vale o menor teto do grupo.",
+      doing: { RESTAURANT: "Comer", BAR: "Beber", CAFE: "Café", DANCE: "Dançar", MUSIC: "Música ao vivo", CINEMA: "Cinema", THEATRE: "Teatro", BOWLING: "Boliche" },
+      vibe: { chill: "Tranquilo, pra conversar", party: "Animado", fancy: "Mais arrumado", casual: "Descontraído" },
+      budget: { low: "$ · Econômico", mid: "$$ · Médio", high: "$$$ · Mais caro" },
       sendPrefs: "Enviar",
       skip: "Pular",
       waitingTitle: "Aguardando o grupo",
@@ -88,7 +98,11 @@
       changeLocation: "Trocar ponto de partida",
       resultsTitle: "Lugares para o grupo",
       resultsBody: "Marque o que você topa. Quem criou a sessão fecha a escolha depois dos votos.",
-      widened: "Não achamos nada em {0}. A busca foi ampliada para {1}.",
+      widened: "Havia poucas opções boas em {0}. A busca foi ampliada para {1}.",
+      anchored: "Não havia lugares bons perto do meio do caminho. Estes ficam na região com opções mais próxima, a {0}.",
+      reviews: "{0} avaliações",
+      openNow: "Aberto agora",
+      closedNow: "Fechado agora",
       relaxed: "Não havia lugares do tipo escolhido por perto; estes são de outros tipos.",
       emptyTitle: "Nenhum lugar encontrado",
       emptySearched: "Procuramos em até {0} do ponto de encontro e não achamos nada. Vale conferir se a localização de todo mundo está certa.",
@@ -169,8 +183,15 @@
       addressNotFound: "We couldn't find that address. Try adding a number, neighborhood or city.",
       gpsDenied: "The browser didn't allow location. You can type an address instead.",
       gpsUnavailable: "We couldn't get your location. Try again or type an address.",
-      prefsTitle: "What do you feel like?",
-      prefsBody: "Optional. It helps pick the places shown to the group.",
+      prefsTitle: "What do you feel like doing?",
+      prefsBody: "All optional. Your answers help pick the group's places.",
+      doLabel: "Pick everything that works for you",
+      vibeLabel: "What's the mood?",
+      budgetLabel: "How much are you willing to spend?",
+      budgetHint: "The group's lowest cap wins.",
+      doing: { RESTAURANT: "Eat", BAR: "Drinks", CAFE: "Coffee", DANCE: "Dance", MUSIC: "Live music", CINEMA: "Movies", THEATRE: "Theatre", BOWLING: "Bowling" },
+      vibe: { chill: "Quiet, good for talking", party: "Lively", fancy: "A bit fancier", casual: "Laid-back" },
+      budget: { low: "$ · Budget", mid: "$$ · Mid-range", high: "$$$ · Pricier" },
       sendPrefs: "Send",
       skip: "Skip",
       waitingTitle: "Waiting for the group",
@@ -189,7 +210,11 @@
       changeLocation: "Change starting point",
       resultsTitle: "Places for the group",
       resultsBody: "Mark what works for you. Whoever created the session makes the final pick after the votes.",
-      widened: "We found nothing within {0}. The search was widened to {1}.",
+      widened: "There were few good options within {0}. The search was widened to {1}.",
+      anchored: "There were no good places near the halfway point. These are in the nearest area with options, {0} away.",
+      reviews: "{0} reviews",
+      openNow: "Open now",
+      closedNow: "Closed now",
       relaxed: "There were no places of the chosen type nearby; these are other types.",
       emptyTitle: "No places found",
       emptySearched: "We searched up to {0} from the meeting point and found nothing. Worth checking that everyone's location is right.",
@@ -250,6 +275,13 @@
       return (meters / 1000).toLocaleString(lang === "pt" ? "pt-BR" : "en", { maximumFractionDigits: 1 }) + " km";
     }
     return Math.round(meters) + " m";
+  }
+
+  /** "4.6" → "4,6" em português; valor que não é número volta como veio. */
+  function formatRating(raw, lang) {
+    var n = parseFloat(raw);
+    if (isNaN(n)) return String(raw);
+    return n.toLocaleString(lang === "pt" ? "pt-BR" : "en", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   }
 
   /** Endereço legível de um lugar, com as mesmas chaves que o app Android usa. */
@@ -473,7 +505,9 @@
       busy: null,
       editingLocation: false,
       picks: {},      // externalId -> "LIKE" | "DISLIKE"
-      categories: {}  // categoria -> true
+      categories: {}, // categoria -> true (várias)
+      vibe: null,     // "chill" | "party" | "fancy" | "casual" (uma, ou nenhuma)
+      budget: null    // "low" | "mid" | "high" (uma, ou nenhuma)
     };
     var timer = null;
 
@@ -676,11 +710,18 @@
         state.busy = null;
         render();
       };
-      if (skip || chosen.length === 0) { done(); return; }
+      var preferences = {};
+      if (state.vibe) preferences.vibe = state.vibe;
+      if (state.budget) preferences.budget = state.budget;
+      var answered = chosen.length > 0 || state.vibe || state.budget;
+      // Sem nenhuma resposta é o mesmo que pular: nada é enviado.
+      if (skip || !answered) { done(); return; }
       state.busy = "prefs";
       state.error = null;
       render();
-      api("POST", participantPath("/votes"), { token: state.saved.participantToken, body: { votes: chosen } })
+      var body = { votes: chosen };
+      if (state.vibe || state.budget) body.preferences = preferences;
+      api("POST", participantPath("/votes"), { token: state.saved.participantToken, body: body })
         .then(function (session) { return setSession(session).then(done); })
         .catch(fail);
     }
@@ -808,17 +849,40 @@
     function viewPrefs() {
       var chips = CATEGORIES.map(function (c) {
         return h(doc, "button", {
-          class: "chip", type: "button", text: t.cat[c], "aria-pressed": state.categories[c] ? "true" : "false",
+          class: "chip", type: "button", text: t.doing[c], "data-category": c,
+          "aria-pressed": state.categories[c] ? "true" : "false",
           onclick: function (e) {
             state.categories[c] = !state.categories[c];
             e.currentTarget.setAttribute("aria-pressed", state.categories[c] ? "true" : "false");
           }
         });
       });
+      // Uma resposta só; tocar de novo na marcada desmarca ("tanto faz").
+      var single = function (key, values, labels) {
+        return values.map(function (value) {
+          return h(doc, "button", {
+            class: "chip", type: "button", text: labels[value], "data-pref": key + ":" + value,
+            "aria-pressed": state[key] === value ? "true" : "false",
+            onclick: function (e) {
+              state[key] = state[key] === value ? null : value;
+              var all = e.currentTarget.parentNode.children;
+              for (var i = 0; i < all.length; i++) {
+                all[i].setAttribute("aria-pressed", all[i] === e.currentTarget && state[key] ? "true" : "false");
+              }
+            }
+          });
+        });
+      };
       return [
         title(t.prefsTitle), para(t.prefsBody),
         h(doc, "div", { class: "card stack" }, [
+          h(doc, "div", { class: "field-label", text: t.doLabel }),
           h(doc, "div", { class: "chips" }, chips),
+          h(doc, "div", { class: "field-label", text: t.vibeLabel }),
+          h(doc, "div", { class: "chips" }, single("vibe", VIBES, t.vibe)),
+          h(doc, "div", { class: "field-label", text: t.budgetLabel }),
+          h(doc, "div", { class: "chips" }, single("budget", BUDGETS, t.budget)),
+          h(doc, "p", { class: "note", text: t.budgetHint }),
           errorBox(),
           button(state.busy === "prefs" ? t.sending : t.sendPrefs, "btn-primary", function () { sendPrefs(false); }, !!state.busy),
           button(t.skip, "btn-ghost", function () { sendPrefs(true); }, !!state.busy)
@@ -874,7 +938,13 @@
       var metas = [];
       var address = placeAddress(place);
       var bits = [t.cat[place.category] || place.category];
-      if (place.extra && place.extra.rating) bits.push(fmt(t.rating, place.extra.rating));
+      var x = place.extra || {};
+      if (x.rating) {
+        var count = parseInt(x.userRatingCount, 10);
+        bits.push(fmt(t.rating, formatRating(x.rating, lang)) + (count > 0 ? " (" + fmt(t.reviews, count.toLocaleString(lang === "pt" ? "pt-BR" : "en")) + ")" : ""));
+      }
+      if (x.openNow === "true") bits.push(t.openNow);
+      else if (x.openNow === "false") bits.push(t.closedNow);
       var from = mine && mine.location ? (state.saved && state.saved.myPoint) || mine.location : null;
       if (from) bits.push(fmt(t.fromYou, formatDistance(distanceMeters(from, place.location), lang)));
       metas.push(h(doc, "div", { class: "meta", text: bits.join(" · ") }));
@@ -919,7 +989,10 @@
       var search = state.search;
       if (!search) return null;
       var notes = [];
-      if (search.requestedRadiusMeters && search.requestedRadiusMeters < search.radiusMeters) {
+      // Veio de um polo distante: é isso que explica, não "ampliamos o raio".
+      if (search.anchorDistanceMeters) {
+        notes.push(fmt(t.anchored, formatDistance(search.anchorDistanceMeters, lang)));
+      } else if (search.requestedRadiusMeters && search.requestedRadiusMeters < search.radiusMeters) {
         notes.push(fmt(t.widened, formatDistance(search.requestedRadiusMeters, lang), formatDistance(search.radiusMeters, lang)));
       }
       if (search.categoriesRelaxed) notes.push(t.relaxed);

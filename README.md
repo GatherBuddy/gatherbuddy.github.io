@@ -36,7 +36,7 @@ Dá para usar o Gather Buddy inteiro pelo navegador — iPhone, computador, ou q
 
 1. entra com um nome;
 2. informa de onde vai sair — a localização do navegador ou um endereço digitado;
-3. opcionalmente marca o que está a fim;
+3. opcionalmente responde o quiz: o que quer fazer (várias opções), o clima e até quanto topa gastar;
 4. espera o host buscar os lugares (a página atualiza sozinha, por polling a cada 5 s);
 5. marca "Topo" / "Não topo" nos lugares e envia;
 6. vê o lugar escolhido, com link para o Google Maps.
