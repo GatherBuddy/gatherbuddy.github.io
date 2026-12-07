@@ -47,7 +47,8 @@ Dá para usar o Gather Buddy inteiro pelo navegador — iPhone, computador, ou q
 2. informa de onde sai, como todo mundo;
 3. copia ou compartilha o link do convite e acompanha quem já entrou;
 4. busca os lugares quando todos têm localização (o botão fica travado e diz quem falta);
-5. vota e, no placar ("2 pessoas topam"), fecha o lugar.
+5. vota e, no placar ("2 pessoas topam", com o nome de quem ainda falta votar), fecha o lugar — podendo dizer
+   quando vai ser. Com data, o combinado ganha o botão "Adicionar à agenda".
 
 O token de host fica no `localStorage` desse navegador: só ele busca e fecha.
 

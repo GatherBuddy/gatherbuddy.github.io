@@ -164,6 +164,7 @@ const CALIFORNIA = { latitude: 37.4219983, longitude: -122.084 };
   ok('resultados: os três lugares', names.length === 3 && names.includes('Bar do Teste') && names.includes('Café da Esquina'), JSON.stringify(names));
   ok('resultados: HTML no nome do lugar vira texto', names.includes('Restaurante <b>Negrito</b>') && (await page.$$('.place h2 b')).length === 0);
   ok('resultados: avisa que entraram outros tipos de lugar', (await page.textContent('.notice')).includes('estes são de outros tipos'), await page.textContent('.notice'));
+  ok('resultados: cada lugar diz quanto anda quem vem de mais longe', (await page.locator('.place .fair').count()) === 3, await page.locator('.place .fair').count());
   const firstMeta = await page.textContent('.place:first-child .meta');
   ok('resultados: categoria e distância de mim', /km de você| m de você/.test(firstMeta), firstMeta);
   const maps = await page.getAttribute('.place:first-child a', 'href');
@@ -213,6 +214,7 @@ const CALIFORNIA = { latitude: 37.4219983, longitude: -122.084 };
   ok('sem erro de console durante o fluxo', consoleErrors.length === 0, consoleErrors.join(' | '));
   ok('nenhum alert em todo o fluxo', dialogs === 0);
 
+  ok('combinado sem data: não oferece agenda', (await page.locator('[data-action="calendar"]').count()) === 0);
   // ---- ações do combinado (pra quem participou)
   const actions = await page.$$eval('#app a[data-action]', (els) => els.map((e) => e.getAttribute('data-action')));
   ok('final: botões de como chegar e de pedir carro', actions.includes('directions') && actions.includes('ride'), JSON.stringify(actions));

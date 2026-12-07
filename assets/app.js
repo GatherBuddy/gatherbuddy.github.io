@@ -52,7 +52,14 @@
       missingLocations: "Falta a localização de: {0}.",
       hostResultsBody: "Marque o que você topa e envie. Depois é você quem fecha o lugar.",
       hostVotedTitle: "Feche o lugar",
-      hostVotedBody: "Votaram {0} de {1}. Dá para esperar o resto ou fechar agora.",
+      hostVotedWaiting: "Faltam votar: {0}. Dá para esperar ou fechar agora.",
+      hostVotedAll: "Todo mundo votou. Agora é só fechar o lugar.",
+      whenLabel: "Quando? (opcional)",
+      addToCalendar: "Adicionar à agenda",
+      calendarTitle: "Encontro: {0}",
+      shareFinalTextWhen: "Fechado: {0}, {1}. Os detalhes estão aqui:",
+      farthest: "Quem vem de mais longe anda ~{0} km",
+      allNear: "Todo mundo a menos de 1 km",
       likesOne: "1 pessoa topa",
       likesMany: "{0} pessoas topam",
       likesNone: "Ninguém marcou ainda",
@@ -164,7 +171,14 @@
       missingLocations: "Still missing a location: {0}.",
       hostResultsBody: "Mark what works for you and send. Then you make the final pick.",
       hostVotedTitle: "Make the final pick",
-      hostVotedBody: "{0} of {1} have voted. You can wait for the rest or decide now.",
+      hostVotedWaiting: "Still to vote: {0}. You can wait or decide now.",
+      hostVotedAll: "Everyone has voted. Just make the final pick.",
+      whenLabel: "When? (optional)",
+      addToCalendar: "Add to calendar",
+      calendarTitle: "Meetup: {0}",
+      shareFinalTextWhen: "It's settled: {0}, {1}. Details here:",
+      farthest: "The longest trip is ~{0} km",
+      allNear: "Everyone is under 1 km away",
       likesOne: "1 person is in",
       likesMany: "{0} people are in",
       likesNone: "No one picked this yet",
@@ -275,6 +289,40 @@
       return (meters / 1000).toLocaleString(lang === "pt" ? "pt-BR" : "en", { maximumFractionDigits: 1 }) + " km";
     }
     return Math.round(meters) + " m";
+  }
+
+  /**
+   * Quanto anda quem vem de mais longe até o lugar, em metros — a medida de
+   * "justo pra todo mundo". Usa o ponto aproximado de cada participante (é o
+   * que o backend devolve). Com menos de duas pessoas localizadas, null.
+   */
+  function farthestTripMeters(participants, place) {
+    var trips = (participants || [])
+      .filter(function (p) { return p.location; })
+      .map(function (p) { return distanceMeters(p.location, place.location); });
+    if (trips.length < 2) return null;
+    return Math.max.apply(null, trips);
+  }
+
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+
+  /** Instante → "20261231T230000Z", o formato de data do Google Agenda. */
+  function calendarStamp(date) {
+    return date.getUTCFullYear() + pad2(date.getUTCMonth() + 1) + pad2(date.getUTCDate()) + "T" +
+      pad2(date.getUTCHours()) + pad2(date.getUTCMinutes()) + pad2(date.getUTCSeconds()) + "Z";
+  }
+
+  /** Link que abre o Google Agenda com o encontro preenchido (duas horas de duração). */
+  function calendarUrl(title, place, startIso, detailsUrl) {
+    var start = new Date(startIso);
+    if (isNaN(start.getTime())) return null;
+    var end = new Date(start.getTime() + 2 * 60 * 60 * 1000);
+    var where = placeAddress(place) || place.name || "";
+    return "https://calendar.google.com/calendar/render?action=TEMPLATE" +
+      "&text=" + encodeURIComponent(title) +
+      "&dates=" + calendarStamp(start) + "/" + calendarStamp(end) +
+      "&location=" + encodeURIComponent(where) +
+      "&details=" + encodeURIComponent(detailsUrl);
   }
 
   /** "4.6" → "4,6" em português; valor que não é número volta como veio. */
@@ -507,7 +555,9 @@
       picks: {},      // externalId -> "LIKE" | "DISLIKE"
       categories: {}, // categoria -> true (várias)
       vibe: null,     // "chill" | "party" | "fancy" | "casual" (uma, ou nenhuma)
-      budget: null    // "low" | "mid" | "high" (uma, ou nenhuma)
+      budget: null,   // "low" | "mid" | "high" (uma, ou nenhuma)
+      when: "",       // data e hora do encontro, como o campo datetime-local devolve
+      editingWhen: false
     };
     var timer = null;
 
@@ -560,7 +610,7 @@
       timer = win.setTimeout(function () {
         // Não redesenha por cima de quem está digitando ou escolhendo.
         var now = currentView(state);
-        var quiet = now === "waiting" || now === "voted" || now === "pending";
+        var quiet = now === "waiting" || (now === "voted" && !state.editingWhen) || now === "pending";
         api("GET", sessionPath()).then(setSession).then(function () {
           if (quiet || currentView(state) !== view) render(); else schedulePoll();
         }, function (err) {
@@ -630,7 +680,10 @@
       state.busy = "pin:" + externalId;
       state.error = null;
       render();
-      api("POST", sessionPath("/pinned-place"), { hostToken: state.saved.hostToken, body: { externalId: externalId } })
+      var body = { externalId: externalId };
+      var when = state.when ? new Date(state.when) : null;
+      if (when && !isNaN(when.getTime())) body.scheduledFor = when.toISOString();
+      api("POST", sessionPath("/pinned-place"), { hostToken: state.saved.hostToken, body: body })
         .then(function (session) {
           state.busy = null;
           return setSession(session).then(render);
@@ -949,6 +1002,13 @@
       if (from) bits.push(fmt(t.fromYou, formatDistance(distanceMeters(from, place.location), lang)));
       metas.push(h(doc, "div", { class: "meta", text: bits.join(" · ") }));
       if (address) metas.push(h(doc, "div", { class: "meta", text: address }));
+      var farthest = farthestTripMeters(state.session && state.session.participants, place);
+      if (farthest !== null) {
+        metas.push(h(doc, "div", {
+          class: "meta fair",
+          text: farthest < 1000 ? t.allNear : fmt(t.farthest, Math.round(farthest / 1000))
+        }));
+      }
 
       var actions = null;
       if (votable) {
@@ -1021,11 +1081,26 @@
       if (voted && host) {
         // Quem criou a sessão vê o placar e fecha o lugar, com os mais votados primeiro.
         var counts = likeCounts(state.session);
-        var voters = (state.session.participants || []).filter(function (p) { return !p.addedByHost; }).length;
-        var votedSoFar = Object.keys(state.session.placeVotes || {}).length;
+        var cast = state.session.placeVotes || {};
+        var pending = (state.session.participants || [])
+          .filter(function (p) { return !p.addedByHost && !Object.prototype.hasOwnProperty.call(cast, p.id); })
+          .map(function (p) { return p.nickname; });
         var ranked = places.map(function (p, i) { return { place: p, index: i, likes: counts[p.externalId] || 0 }; })
           .sort(function (a, b) { return b.likes - a.likes || a.index - b.index; });
-        head = [title(t.hostVotedTitle, true), para(fmt(t.hostVotedBody, votedSoFar, voters))];
+        var whenInput = h(doc, "input", {
+          class: "text", type: "datetime-local", id: "when", value: state.when,
+          oninput: function (e) { state.when = e.currentTarget.value; },
+          onfocus: function () { state.editingWhen = true; },
+          onblur: function () { state.editingWhen = false; }
+        });
+        head = [
+          title(t.hostVotedTitle, true),
+          h(doc, "p", { id: "pending-votes", text: pending.length ? fmt(t.hostVotedWaiting, pending.join(", ")) : t.hostVotedAll }),
+          h(doc, "div", { class: "card stack" }, [
+            h(doc, "label", { class: "field-label", for: "when", text: t.whenLabel }),
+            whenInput
+          ])
+        ];
         cards = ranked.map(function (r) { return placeCard(r.place, mine, false, false, { likes: r.likes }); });
       } else {
         head = voted
@@ -1067,10 +1142,16 @@
         link(t.ride, rideUrl(place), "ride", false),
         link(t.call, phoneUrl(place), "call", false),
         link(t.website, websiteUrl(place), "website", false),
+        state.session.scheduledFor
+          ? link(t.addToCalendar, calendarUrl(fmt(t.calendarTitle, place.name || ""), place, state.session.scheduledFor, sessionLink()), "calendar", false)
+          : null,
         h(doc, "button", {
           class: "btn btn-ghost", type: "button", "data-action": "share",
           text: state.copied === "final" ? t.linkCopied : t.shareFinal,
-          onclick: function () { shareOrCopy(fmt(t.shareFinalText, place.name || ""), sessionLink(), "final"); }
+          onclick: function () {
+            var text = when ? fmt(t.shareFinalTextWhen, place.name || "", when) : fmt(t.shareFinalText, place.name || "");
+            shareOrCopy(text, sessionLink(), "final");
+          }
         }),
         names.length ? h(doc, "div", { class: "card" }, [
           h(doc, "div", { class: "label", text: t.going + " (" + names.length + ")" }),
@@ -1124,7 +1205,9 @@
     phoneUrl: phoneUrl,
     websiteUrl: websiteUrl,
     currentView: currentView,
-    likeCounts: likeCounts
+    likeCounts: likeCounts,
+    farthestTripMeters: farthestTripMeters,
+    calendarUrl: calendarUrl
   };
 
   if (typeof document !== "undefined" && document.getElementById("app")) {

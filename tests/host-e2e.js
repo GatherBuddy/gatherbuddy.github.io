@@ -25,6 +25,7 @@ const SP_PINHEIROS = { latitude: -23.567, longitude: -46.702 };
     const ctx = await browser.newContext({
       ...devices['Pixel 7'],
       locale: opts.locale || 'pt-BR',
+      timezoneId: 'America/Sao_Paulo',
       bypassCSP: true, // a CSP da página aponta pro backend de produção; aqui é o local
       geolocation: SP_CENTRO,
       permissions: ['geolocation', 'clipboard-read', 'clipboard-write'],
@@ -118,7 +119,17 @@ const SP_PINHEIROS = { latitude: -23.567, longitude: -46.702 };
   await btn(page, 'Enviar votos').click();
   await waitView(page, 'voted');
   ok('placar: título', (await page.textContent('h1')) === 'Feche o lugar');
-  ok('placar: votaram 1 de 2', (await page.textContent('#app p')).includes('Votaram 1 de 2'), await page.textContent('#app p'));
+  ok('placar: diz quem falta votar, pelo nome', (await page.textContent('#pending-votes')).includes('Faltam votar: Bia'), await page.textContent('#pending-votes'));
+  ok('placar: cada lugar diz quanto anda quem vem de mais longe',
+    (await page.locator('.place .fair').count()) === 3 &&
+    /Quem vem de mais longe anda ~\d+ km|Todo mundo a menos de 1 km/.test(await page.locator('.place .fair').first().textContent()),
+    await page.locator('.place .fair').first().textContent());
+
+  // quando: o campo guarda o valor mesmo com a página se atualizando sozinha
+  await page.fill('#when', '2026-12-31T20:00');
+  await page.locator('h1').click(); // tira o foco do campo
+  await page.waitForTimeout(6500);  // passa um ciclo de atualização (5 s)
+  ok('quando: o valor sobrevive à atualização automática', (await page.inputValue('#when')) === '2026-12-31T20:00', await page.inputValue('#when'));
   ok('placar: o mais votado vem primeiro', (await page.locator('.place h2').first().textContent()) === picked);
   ok('placar: "1 pessoa topa"', (await page.locator('.place .likes').first().textContent()) === '1 pessoa topa');
   ok('placar: quem não tem voto diz isso', (await page.locator('.place .likes').nth(2).textContent()) === 'Ninguém marcou ainda');
@@ -131,7 +142,7 @@ const SP_PINHEIROS = { latitude: -23.567, longitude: -46.702 };
   const voted = await call('POST', `/api/v1/group-sessions/${code}/participants/${bia.participantId}/place-votes`, { body: { votes }, headers: biaAuth });
   ok('convidada votou', voted.status === 200, JSON.stringify(voted.json));
   await page.waitForFunction(() => { const el = document.querySelector('.place .likes'); return el && el.textContent === '2 pessoas topam'; }, null, { timeout: 15000 });
-  ok('placar: atualiza sozinho', (await page.textContent('#app p')).includes('Votaram 2 de 2'));
+  ok('placar: atualiza sozinho e avisa que todo mundo votou', (await page.textContent('#pending-votes')).includes('Todo mundo votou'), await page.textContent('#pending-votes'));
 
   // ---- fecha o lugar
   ok('segurança: fechar sem token de host é recusado', (await call('POST', `/api/v1/group-sessions/${code}/pinned-place`, { body: { externalId: byName(picked).externalId }, headers: { 'X-Host-Token': 'nao-sou-o-host' } })).status === 403);
@@ -140,6 +151,11 @@ const SP_PINHEIROS = { latitude: -23.567, longitude: -46.702 };
   ok('combinado: é o lugar escolhido', (await page.locator('.place.final h2').textContent()) === picked);
   snap = (await call('GET', `/api/v1/group-sessions/${code}`)).json;
   ok('combinado: registrado no servidor', snap.pinnedPlaceExternalId === byName(picked).externalId);
+  ok('combinado: data e hora chegaram no servidor (20h de São Paulo = 23h UTC)', snap.scheduledFor === '2026-12-31T23:00:00Z', snap.scheduledFor);
+  ok('combinado: mostra quando', (await page.textContent('#app')).includes('Quando:') && (await page.textContent('#app')).includes('20:00'));
+  const calendar = await page.getAttribute('[data-action="calendar"]', 'href');
+  ok('combinado: link pra agenda com início e fim', calendar.startsWith('https://calendar.google.com/calendar/render?action=TEMPLATE') &&
+    calendar.includes('dates=20261231T230000Z/20270101T010000Z') && calendar.includes(encodeURIComponent(`/s/?c=${code}`)), calendar);
   ok('combinado: nome com HTML aparece como texto', (await page.locator('.place.final b').count()) === 0);
 
   const canShare = await page.evaluate(() => typeof navigator.share === 'function');
