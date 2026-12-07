@@ -415,6 +415,14 @@ const ERMO = { latitude: -22.0, longitude: -47.9 };
     plannedFor: new Date(Date.now() + 61 * 86400000).toISOString(), plannedUtcOffsetMinutes: -180 } });
   ok('Q7', 'data a mais de 60 dias é recusada com erro claro, em vez de aceita e ignorada', past.status === 400, past.status);
 
+  // o app Android fecha o lugar sem mandar data: vale a que foi dita em "quando?"
+  const appPin = await call('POST', `/api/v1/group-sessions/${shut.session.id}/pinned-place`, {
+    headers: { 'X-Host-Token': shut.hostToken }, body: { externalId: shutPlaces[0].externalId } });
+  const mondayMs = monday.getTime();
+  ok('Q8', 'fechar o lugar sem informar data (como o app faz) usa a data dita em "quando?": o combinado tem data e dura até 12 h depois dela',
+    appPin.status === 200 && Date.parse(appPin.json.scheduledFor) === mondayMs && Date.parse(appPin.json.expiresAt) === mondayMs + 12 * 3600 * 1000,
+    JSON.stringify([appPin.status, appPin.json.scheduledFor, appPin.json.expiresAt]));
+
   ok('G1', 'nenhum erro de console em nenhuma tela, em nenhum dos navegadores', consoleErrors.length === 0, consoleErrors[0]);
 
   await browser.close();

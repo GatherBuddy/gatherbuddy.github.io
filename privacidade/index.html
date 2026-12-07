@@ -96,8 +96,10 @@
       <li><strong>Onde fica:</strong> localmente no dispositivo, em storage criptografado
         (<code>EncryptedSharedPreferences</code>, chave gerenciada pelo Android Keystore).</li>
       <li><strong>Quando são apagados do dispositivo:</strong> quando o encontro expira no
-        backend, quando o usuário sai de um encontro já encerrado e, em qualquer
-        caso, 31 dias depois de salvos.</li>
+        backend, quando o usuário sai de um encontro encerrado sem lugar fechado
+        e, em qualquer caso, 31 dias depois de salvos. Com o lugar fechado, ficam
+        guardados até o encontro expirar, para o usuário poder confirmar presença
+        e marcar de novo.</li>
       <li><strong>Não é identificador permanente.</strong> Expira junto com o encontro (os
         prazos estão no §6).</li>
       </ul>
@@ -343,7 +345,7 @@
       <tr>
       <td>Tokens do encontro</td>
       <td>Dispositivo (criptografado)</td>
-      <td>Até o encontro expirar ou o usuário sair dele depois de encerrado; no máximo 31 dias</td>
+      <td>Até o encontro expirar, ou o usuário sair de um encontro encerrado sem lugar fechado; no máximo 31 dias</td>
       </tr>
       <tr>
       <td>Versão web: tokens do encontro, token da resposta de presença e ponto de partida daquele encontro</td>
