@@ -375,3 +375,27 @@ footer a { color: var(--ink3); }
 .place .meta.fair { color: var(--ink1); }
 
 input[type="datetime-local"].text { color-scheme: dark; }
+
+/* Lista de lugares: a recomendação em destaque e o envio sempre à vista. */
+.place.suggested { border-color: var(--accent); }
+
+.place .tag {
+  display: inline-block;
+  margin-bottom: 8px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.sticky-bar {
+  position: sticky;
+  bottom: 0;
+  margin-top: 4px;
+  padding: 14px 0 calc(12px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(to bottom, rgba(10, 11, 13, 0), var(--bg0) 28%);
+}

@@ -116,14 +116,12 @@ const SP_PINHEIROS = { latitude: -23.567, longitude: -46.702 };
   const picked = names[1];
 
   await page.locator('.place').nth(1).getByRole('button', { name: 'Topo', exact: true }).click();
-  await btn(page, 'Enviar votos').click();
+  await page.click('#send-votes');
   await waitView(page, 'voted');
   ok('placar: título', (await page.textContent('h1')) === 'Feche o lugar');
   ok('placar: diz quem falta votar, pelo nome', (await page.textContent('#pending-votes')).includes('Faltam votar: Bia'), await page.textContent('#pending-votes'));
-  ok('placar: cada lugar diz quanto anda quem vem de mais longe',
-    (await page.locator('.place .fair').count()) === 3 &&
-    /Quem vem de mais longe anda ~\d+ km|Todo mundo a menos de 1 km/.test(await page.locator('.place .fair').first().textContent()),
-    await page.locator('.place .fair').first().textContent());
+  ok('placar: diz quanto anda quem vem de mais longe (por lugar, ou uma vez só se for igual em todos)',
+    (await page.locator('.place .fair').count()) === 3 || /quem vem de mais longe anda ~\d+ km|menos de 1 km/.test(await page.textContent('#fair-common')));
 
   // quando: o campo guarda o valor mesmo com a página se atualizando sozinha
   await page.fill('#when', '2026-12-31T20:00');

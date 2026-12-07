@@ -60,6 +60,11 @@
       shareFinalTextWhen: "Fechado: {0}, {1}. Os detalhes estão aqui:",
       farthest: "Quem vem de mais longe anda ~{0} km",
       allNear: "Todo mundo a menos de 1 km",
+      farthestAll: "Em qualquer um destes lugares, quem vem de mais longe anda ~{0} km.",
+      allNearAll: "Todos estes lugares ficam a menos de 1 km de todo mundo.",
+      suggested: "Melhor opção para o grupo",
+      sendVotesCount: "Enviar votos ({0})",
+      titleNudge: "● Novidade no encontro",
       likesOne: "1 pessoa topa",
       likesMany: "{0} pessoas topam",
       likesNone: "Ninguém marcou ainda",
@@ -179,6 +184,11 @@
       shareFinalTextWhen: "It's settled: {0}, {1}. Details here:",
       farthest: "The longest trip is ~{0} km",
       allNear: "Everyone is under 1 km away",
+      farthestAll: "At any of these places, the longest trip is ~{0} km.",
+      allNearAll: "All of these places are under 1 km from everyone.",
+      suggested: "Best pick for the group",
+      sendVotesCount: "Send votes ({0})",
+      titleNudge: "● Update on your meetup",
       likesOne: "1 person is in",
       likesMany: "{0} people are in",
       likesNone: "No one picked this yet",
@@ -560,6 +570,8 @@
       editingWhen: false
     };
     var timer = null;
+    var lastView = null;
+    var baseTitle = doc.title;
 
     function api(method, path, options) { return request(fetchFn, method, path, options); }
     function sessionPath(rest) { return "/api/v1/group-sessions/" + encodeURIComponent(state.code) + (rest || ""); }
@@ -987,7 +999,28 @@
       ];
     }
 
-    function placeCard(place, mine, votable, isFinal, hostTools) {
+    /**
+     * Quanto anda quem vem de mais longe, por lugar. Quando o número é o mesmo
+     * em todos (comum na cidade, com lugares próximos uns dos outros), repetir
+     * a frase em cada card é ruído: vira uma linha só, acima da lista.
+     *
+     * @return {{common: (string|null), byId: Object<string, string>}}
+     */
+    function fairness(places) {
+      var byId = {};
+      var kms = [];
+      places.forEach(function (place) {
+        var farthest = farthestTripMeters(state.session && state.session.participants, place);
+        if (farthest === null) return;
+        var km = farthest < 1000 ? 0 : Math.round(farthest / 1000);
+        kms.push(km);
+        byId[place.externalId] = km === 0 ? t.allNear : fmt(t.farthest, km);
+      });
+      if (kms.length < 2 || kms.some(function (km) { return km !== kms[0]; })) return { common: null, byId: byId };
+      return { common: kms[0] === 0 ? t.allNearAll : fmt(t.farthestAll, kms[0]), byId: {} };
+    }
+
+    function placeCard(place, mine, votable, isFinal, hostTools, fairText, suggested) {
       var metas = [];
       var address = placeAddress(place);
       var bits = [t.cat[place.category] || place.category];
@@ -1002,13 +1035,7 @@
       if (from) bits.push(fmt(t.fromYou, formatDistance(distanceMeters(from, place.location), lang)));
       metas.push(h(doc, "div", { class: "meta", text: bits.join(" · ") }));
       if (address) metas.push(h(doc, "div", { class: "meta", text: address }));
-      var farthest = farthestTripMeters(state.session && state.session.participants, place);
-      if (farthest !== null) {
-        metas.push(h(doc, "div", {
-          class: "meta fair",
-          text: farthest < 1000 ? t.allNear : fmt(t.farthest, Math.round(farthest / 1000))
-        }));
-      }
+      if (fairText) metas.push(h(doc, "div", { class: "meta fair", text: fairText }));
 
       var actions = null;
       if (votable) {
@@ -1035,7 +1062,8 @@
           })
         ]);
       }
-      return h(doc, "div", { class: "place" + (isFinal ? " final" : "") }, [
+      return h(doc, "div", { class: "place" + (isFinal ? " final" : "") + (suggested ? " suggested" : "") }, [
+        suggested ? h(doc, "div", { class: "tag", text: t.suggested }) : null,
         h(doc, "h2", { text: place.name || t.cat[place.category] || "" }),
       ].concat(metas, [
         h(doc, "div", { class: "meta" }, [
@@ -1078,6 +1106,7 @@
       var host = isHost();
       var head;
       var cards;
+      var fair = fairness(places);
       if (voted && host) {
         // Quem criou a sessão vê o placar e fecha o lugar, com os mais votados primeiro.
         var counts = likeCounts(state.session);
@@ -1101,19 +1130,31 @@
             whenInput
           ])
         ];
-        cards = ranked.map(function (r) { return placeCard(r.place, mine, false, false, { likes: r.likes }); });
+        cards = ranked.map(function (r) {
+          return placeCard(r.place, mine, false, false, { likes: r.likes }, fair.byId[r.place.externalId]);
+        });
       } else {
         head = voted
           ? [title(t.votesSentTitle, true), para(t.votesSentBody)]
           : [title(t.resultsTitle, true), para(host ? t.hostResultsBody : t.resultsBody)];
-        cards = places.map(function (p) { return placeCard(p, mine, !voted, false); });
+        // A lista já vem do melhor pro pior: o primeiro é a recomendação.
+        cards = places.map(function (p, i) {
+          return placeCard(p, mine, !voted, false, null, fair.byId[p.externalId], !voted && i === 0 && places.length > 1);
+        });
       }
+      var marked = places.filter(function (p) { return state.picks[p.externalId]; }).length;
       return head.concat([
         searchNotes(),
+        fair.common ? h(doc, "p", { class: "note", id: "fair-common", text: fair.common }) : null,
         h(doc, "div", { class: "stack" }, cards),
         attribution(places),
         errorBox(),
-        voted ? null : button(state.busy === "votes" ? t.sending : t.sendVotes, "btn-primary", sendVotes, !!state.busy)
+        voted ? null : h(doc, "div", { class: "sticky-bar" }, [
+          h(doc, "button", {
+            class: "btn btn-primary", type: "button", id: "send-votes", onclick: sendVotes, disabled: !!state.busy,
+            text: state.busy === "votes" ? t.sending : marked > 0 ? fmt(t.sendVotesCount, marked) : t.sendVotes
+          })
+        ])
       ]);
     }
 
@@ -1136,7 +1177,7 @@
       return [
         title(t.finalTitle, true),
         when ? para(fmt(t.finalWhen, when)) : null,
-        placeCard(place, me(state), false, true),
+        placeCard(place, me(state), false, true, null, fairness([place]).byId[place.externalId]),
         attribution([place]),
         link(t.directions, directionsUrl(place), "directions", true),
         link(t.ride, rideUrl(place), "ride", false),
@@ -1178,6 +1219,8 @@
       else if (view === "voted") parts = viewResults(true);
       else parts = viewFinal();
 
+      if (lastView && view !== lastView && doc.hidden) doc.title = t.titleNudge;
+      lastView = view;
       root.setAttribute("data-view", view);
       while (root.firstChild) root.removeChild(root.firstChild);
       parts.forEach(function (node) { if (node) root.appendChild(node); });
@@ -1185,8 +1228,9 @@
     }
 
     doc.addEventListener("visibilitychange", function () {
-      if (doc.hidden) win.clearTimeout(timer);
-      else if (state.code && !state.missing) refresh().catch(function () { schedulePoll(); });
+      if (doc.hidden) { win.clearTimeout(timer); return; }
+      doc.title = baseTitle;
+      if (state.code && !state.missing) refresh().catch(function () { schedulePoll(); });
     });
 
     render();

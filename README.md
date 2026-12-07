@@ -151,6 +151,24 @@ node tests/guest-e2e.js
 node tests/host-e2e.js
 ```
 
+**Teste de aceitação** — o produto visto por quem usa. Os dois lados são navegadores de verdade (quem cria
+num Android, a convidada num iPhone, um terceiro no computador) e a fonte de lugares é um Google Places
+simulado (`tests/google_places_stub.py`), que valida o pedido como o Google valida e tem um cadastro de
+cenário: a banca que se diz bar, o restaurante que fechou, o ponto central longe de tudo. Precisa do backend
+com `PLACES_PROVIDER=google`, `PLACES_GOOGLE_API_KEY=qualquer` e `-Dplaces.google.endpoint=http://127.0.0.1:8903`:
+
+```bash
+python3 tests/google_places_stub.py
+```
+
+```bash
+node tests/acceptance.js /tmp/capturas
+```
+
+Cada linha da saída é um critério de aceitação (`ok` ou `FAIL`), agrupado por letra: A jornada completa,
+B qualidade da busca, C sempre achar um lugar, D quiz pulado, E só existe lugar ruim, F privacidade,
+G erros de console. O segundo argumento, opcional, é a pasta onde as telas são capturadas.
+
 `guest-e2e.js`: o script faz o papel do host por HTTP (cria, inclui participante, finaliza, fixa o lugar)
 e confere, no navegador do convidado, cada tela — incluindo nome malicioso exibido como texto, GPS negado
 e sessão encerrada ou inexistente.
