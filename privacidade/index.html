@@ -16,7 +16,7 @@
     <p class="notice" data-legal-missing hidden>Página em preparação: o contato do responsável ainda não foi publicado.</p>
     <article class="prose">
       <h1>Política de Privacidade — Gather Buddy</h1>
-      <p><strong>Última atualização:</strong> 1 de dezembro de 2026<br>
+      <p><strong>Última atualização:</strong> 7 de dezembro de 2026<br>
       <strong>Versão do app:</strong> 1.0.0</p>
       <p>Este documento descreve como o aplicativo <strong>Gather Buddy</strong> (app Android)
       coleta, usa, armazena e compartilha dados pessoais dos seus usuários. O
@@ -34,17 +34,17 @@
       <li><strong>O que é:</strong> um nome curto (apelido), escolhido pelo usuário na tela
         inicial. Não precisa ser o nome real.</li>
       <li><strong>Onde fica armazenado:</strong> localmente no dispositivo (DataStore
-        Preferences); no backend, associado à sessão de grupo (que expira em
-        24h) e, quando o grupo escolhe um lugar, ao histórico dos participantes
+        Preferences); no backend, associado ao encontro (os prazos estão no
+        §6) e, quando o grupo escolhe um lugar, ao histórico dos participantes
         que estavam logados — é o que permite rever "quem foi" a um encontro
         antigo. O histórico guarda só o apelido, sem localização.</li>
       <li><strong>Base legal (LGPD art. 7º):</strong> execução de contrato — o apelido é
-        necessário para identificar participantes dentro da mesma sessão.</li>
+        necessário para identificar participantes dentro do mesmo encontro.</li>
       </ul>
       <h3>2.2 Localização precisa</h3>
       <ul>
       <li><strong>O que é:</strong> a posição GPS atual do dispositivo (latitude + longitude)
-        no momento em que o usuário entra numa sessão de grupo.</li>
+        no momento em que o usuário entra num encontro.</li>
       <li><strong>Por que:</strong> o app calcula o centroide geográfico das localizações dos
         participantes para sugerir lugares equidistantes. Sem a localização o
         recurso principal não funciona.</li>
@@ -52,24 +52,25 @@
         pode digitar um endereço (por exemplo, de onde vai sair mais tarde). O
         texto é enviado ao backend, que o repassa ao provedor de geocodificação
         (ver §4) para obter as coordenadas; elas passam a ser a localização do
-        participante naquela sessão. Quem usa só o endereço não precisa conceder
+        participante naquele encontro. Quem usa só o endereço não precisa conceder
         a permissão de localização.</li>
-      <li><strong>Coletada uma única vez por sessão.</strong> O app não faz rastreamento em
+      <li><strong>Coletada uma única vez por encontro.</strong> O app não faz rastreamento em
         tempo real nem monitora a posição fora do uso ativo.</li>
       <li><strong>Enviada para:</strong> o backend Gather Buddy (sob controle do mesmo
         desenvolvedor). A localização individual não é repassada a terceiros:
         o backend envia aos provedores de busca de lugares (ver §4) apenas o
-        ponto médio do grupo (centroide). Numa sessão com um único
+        ponto médio do grupo (centroide). Num encontro com um único
         participante, o centroide coincide com a localização dele.</li>
       <li><strong>O que os outros participantes veem:</strong> só uma posição aproximada —
         arredondada para uma grade de cerca de 1 km —, usada para mostrar quanto
         cada pessoa anda até os lugares sugeridos. O ponto exato fica no backend
-        e não é enviado a ninguém. Vale notar: numa sessão de duas pessoas, o
+        e não é enviado a ninguém. Vale notar: num encontro de duas pessoas, o
         ponto médio permite a cada uma estimar de onde a outra sai — é inerente
         ao cálculo do meio do caminho.</li>
-      <li><strong>Onde fica armazenada:</strong> apenas na sessão de grupo, que expira em 24h.
-        O resultado da busca guarda só o centroide, nunca a posição de cada
-        participante.</li>
+      <li><strong>Onde fica armazenada e por quanto tempo:</strong> apenas no encontro. É
+        apagada do servidor assim que o grupo fecha o lugar; se nenhum lugar for
+        fechado, some junto com o encontro, em 24h. O resultado da busca guarda
+        só o centroide, nunca a posição de cada participante.</li>
       <li><strong>Base legal:</strong> consentimento explícito — o sistema operacional exibe o
         diálogo de permissão de localização; o recurso fica bloqueado até o
         consentimento ser concedido. O usuário pode revogar nas configurações
@@ -79,28 +80,32 @@
       <ul>
       <li><strong>O que é:</strong> categoria de lugar (bar, restaurante, café, etc.),
         "vibe" (chill/agitado), orçamento aproximado, horário preferido.</li>
+      <li><strong>Data e hora do encontro (opcional):</strong> quem cria pode dizer quando o
+        grupo pretende se encontrar. Vão ao backend a data, a hora e a diferença
+        do fuso horário para UTC, usadas para deixar de fora os lugares fechados
+        nesse horário.</li>
       <li><strong>Por que:</strong> entram no algoritmo de recomendação de lugares.</li>
-      <li><strong>Onde fica:</strong> no backend, associados ao <code>participantId</code> anônimo da
-        sessão. Não são compartilhados com outros usuários de outras sessões.</li>
+      <li><strong>Onde fica:</strong> no backend, associados ao <code>participantId</code> anônimo do
+        encontro. Não são compartilhados com usuários de outros encontros.</li>
       </ul>
-      <h3>2.4 Tokens de sessão</h3>
+      <h3>2.4 Tokens do encontro</h3>
       <ul>
       <li><strong>O que é:</strong> identificadores aleatórios emitidos pelo backend
         (<code>hostToken</code>, <code>participantToken</code>, <code>participantId</code>) para autenticar
-        operações dentro de uma sessão de grupo específica.</li>
+        operações dentro de um encontro específico.</li>
       <li><strong>Onde fica:</strong> localmente no dispositivo, em storage criptografado
         (<code>EncryptedSharedPreferences</code>, chave gerenciada pelo Android Keystore).</li>
-      <li><strong>Quando são apagados do dispositivo:</strong> quando a sessão expira no
-        backend, quando o usuário sai de uma sessão já encerrada e, em qualquer
-        caso, 25h depois de salvos.</li>
-      <li><strong>Não é identificador permanente.</strong> Expira junto com a sessão (TTL de
-        24h no backend).</li>
+      <li><strong>Quando são apagados do dispositivo:</strong> quando o encontro expira no
+        backend, quando o usuário sai de um encontro já encerrado e, em qualquer
+        caso, 31 dias depois de salvos.</li>
+      <li><strong>Não é identificador permanente.</strong> Expira junto com o encontro (os
+        prazos estão no §6).</li>
       </ul>
       <h3>2.5 Conta Google (opcional)</h3>
       <ul>
       <li><strong>O que é:</strong> se o usuário decidir usar o recurso "Entrar com Google"
-        na tela de Perfil, os dados abaixo passam a ser coletados. <strong>Sessões
-        anônimas continuam funcionando sem login.</strong></li>
+        na tela de Perfil, os dados abaixo passam a ser coletados. <strong>O app
+        continua funcionando sem login.</strong></li>
       <li><strong>Dados recebidos do Google</strong> (via idToken assinado):</li>
       <li><code>email</code> (obrigatório)</li>
       <li><code>emailVerified</code> (obrigatório)</li>
@@ -113,8 +118,8 @@
       <li><code>phone</code> (formato E.164, ex.: <code>+5511999999999</code>)</li>
       <li><code>birthDate</code> (data de nascimento ISO-8601; idade mínima 13 anos)</li>
       <li><strong>Por que:</strong> permitir que o usuário continue no mesmo perfil entre
-        dispositivos e exponha um identificador humano (foto/nome) em sessões
-        de grupo. Todos os campos são opcionais após o login inicial.</li>
+        dispositivos e exponha um identificador humano (foto/nome) nos
+        encontros. Todos os campos são opcionais após o login inicial.</li>
       <li><strong>Onde fica armazenado:</strong> no backend, na coleção MongoDB <code>users</code>. No
         dispositivo, ficam os tokens JWT de acesso e refresh (criptografados,
         ver §2.6).</li>
@@ -124,8 +129,8 @@
       <li><strong>Direito de exclusão:</strong> o usuário pode apagar a conta a qualquer
         momento pela opção <strong>"Excluir minha conta"</strong> na tela de Perfil (chama
         <code>DELETE /users/me</code> no backend, que remove o <code>User</code>, todos os
-        <code>RefreshToken</code>s e o histórico de sessões da conta). Sessões de grupo
-        ainda ativas em que a conta participou continuam até o TTL de 24h,
+        <code>RefreshToken</code>s e o histórico de encontros da conta). Encontros ainda
+        no ar em que a conta participou continuam até o prazo deles (§6),
         <strong>sem vínculo com a conta</strong> (ficam só o apelido e o <code>participantId</code>
         aleatório).</li>
       </ul>
@@ -144,16 +149,39 @@
         <code>refreshToken</code> é revogado no backend.</li>
       </ul>
       <h3>2.7 Versão web</h3>
-      <p>Dá para criar uma sessão ou entrar numa pelo navegador, em
+      <p>Dá para criar um encontro ou entrar em um pelo navegador, em
       <code>gatherbuddy.github.io</code>, sem instalar o app. A versão web trata os mesmos dados
-      de uma sessão descritos acima — nome (§2.1), ponto de partida (§2.2) e votos
-      (§2.3) — e os envia ao mesmo backend.</p>
-      <p>No armazenamento local do navegador (<code>localStorage</code>) ficam: os tokens da sessão
-      (§2.4), o endereço digitado e o ponto de partida informado — apagados quando a
-      página é aberta de novo depois de a sessão expirar — e o último nome usado, que
-      fica até o usuário limpar os dados do navegador. A versão web não usa cookies
-      nem ferramentas de rastreamento ou analytics, e não oferece login nem
-      histórico.</p>
+      de um encontro descritos nesta seção — nome (§2.1), ponto de partida (§2.2),
+      votos (§2.3) e presença (§2.8) — e os envia ao mesmo backend.</p>
+      <p>No armazenamento local do navegador (<code>localStorage</code>) ficam:</p>
+      <ul>
+      <li>os tokens do encontro (§2.4), o token da resposta de presença (§2.8) e o
+        ponto de partida informado naquele encontro — apagados quando a página é
+        aberta de novo depois de o encontro expirar e, em qualquer caso, 35 dias
+        depois de salvos;</li>
+      <li>o último nome usado e o último endereço digitado como ponto de partida
+        (texto e coordenadas), para oferecer "Mesmo ponto de antes" no encontro
+        seguinte — ficam até o usuário limpar os dados do navegador. A posição
+        obtida pelo GPS do navegador não é guardada para a próxima vez.</li>
+      </ul>
+      <p>A versão web não usa cookies nem ferramentas de rastreamento ou analytics, e
+      não oferece login nem histórico.</p>
+      <h3>2.8 Confirmação de presença ("Vou")</h3>
+      <p>Depois que o grupo fecha um lugar, a página do combinado pergunta "Você vai?".</p>
+      <ul>
+      <li><strong>Quem participou do encontro</strong> responde com um toque. A resposta fica
+        ligada ao apelido que a pessoa já usava no encontro.</li>
+      <li><strong>Quem só recebeu o link do combinado</strong> pode responder informando um nome.
+        Não são pedidos localização, e-mail nem login. O navegador guarda um token
+        aleatório para que só essa pessoa mude a própria resposta.</li>
+      <li><strong>Quem vê:</strong> qualquer pessoa com o link do combinado vê os nomes e as
+        respostas. Quem criou o encontro pode tirar da lista o nome de um
+        visitante.</li>
+      <li><strong>Onde fica e por quanto tempo:</strong> no backend, junto com o encontro, pelo
+        prazo do combinado (§6).</li>
+      <li><strong>Base legal:</strong> execução de contrato — é o que a pessoa pede ao tocar em
+        "Vou" ou "Não vou".</li>
+      </ul>
       <h2>3. Dados que o app <strong>NÃO</strong> coleta</h2>
       <ul>
       <li>Não coletamos senhas. Autenticação opcional é via Google Sign-In
@@ -167,7 +195,7 @@
       <li>Não usamos SDKs de publicidade.</li>
       <li>Não rastreamos o usuário entre apps ou dispositivos.</li>
       <li>Não coletamos contatos, agenda, fotos nem áudio.</li>
-      <li>A câmera é usada apenas para ler o QR code de convite de uma sessão. As
+      <li>A câmera é usada apenas para ler o QR code de convite de um encontro. As
         imagens são processadas no próprio dispositivo e não são gravadas nem
         enviadas a lugar nenhum.</li>
       <li>Não vendemos dados.</li>
@@ -176,8 +204,8 @@
       <p>O app em si só se comunica com:</p>
       <ul>
       <li><strong>Backend Gather Buddy</strong> (próprio, sob o mesmo controlador): recebe
-        nickname, localização, votos, preferências do quiz e — se logado —
-        dados de perfil da conta.</li>
+        nickname, localização, votos, preferências do quiz, a data do encontro,
+        a resposta de presença e — se logado — dados de perfil da conta.</li>
       <li><strong>Google Maps (mapa da tela de resultados)</strong>: o mapa exibido no app é o
         Google Maps, desenhado pelo Maps SDK do Google. Para isso o Google recebe
         o endereço IP, dados do aparelho (modelo, marca, versão do sistema), um
@@ -255,7 +283,7 @@
       </tr>
       <tr>
       <td><code>CAMERA</code></td>
-      <td>Ler o QR code de convite de uma sessão</td>
+      <td>Ler o QR code de convite de um encontro</td>
       <td>Não — dá para digitar o código</td>
       </tr>
       </tbody>
@@ -278,9 +306,14 @@
       <td>Até o usuário desinstalar o app ou limpar os dados</td>
       </tr>
       <tr>
-      <td>Localização individual, votos, preferências</td>
+      <td>Localização individual</td>
       <td>Backend (MongoDB)</td>
-      <td>24h (TTL automático)</td>
+      <td>Até o grupo fechar o lugar; se nenhum lugar for fechado, 24h (TTL automático)</td>
+      </tr>
+      <tr>
+      <td>Apelido, votos, preferências, data marcada e respostas de presença do encontro</td>
+      <td>Backend (MongoDB)</td>
+      <td>Sem lugar fechado: 24h. Com o lugar fechado: até 12h depois da data marcada — ou 72h depois de criado, se não há data —, nunca menos de 24h nem mais de 30 dias depois de criado (TTL automático)</td>
       </tr>
       <tr>
       <td>Resultado da busca (centroide do grupo + lista de lugares)</td>
@@ -288,14 +321,14 @@
       <td>30 dias após a busca (TTL automático)</td>
       </tr>
       <tr>
-      <td>Endereço buscado (endereço resolvido + coordenadas; a chave é um hash do texto, sem vínculo com usuário ou sessão)</td>
+      <td>Endereço buscado (endereço resolvido + coordenadas; a chave é um hash do texto, sem vínculo com usuário ou encontro)</td>
       <td>Backend (cache de geocodificação)</td>
       <td>30 dias (TTL automático)</td>
       </tr>
       <tr>
       <td>Endereço escolhido como ponto de partida (texto)</td>
       <td>Dispositivo</td>
-      <td>Até a sessão expirar, o usuário sair dela depois de encerrada ou voltar a usar o GPS; no máximo 25h</td>
+      <td>Até o encontro expirar, o usuário sair dele depois de encerrado ou voltar a usar o GPS; no máximo 25h</td>
       </tr>
       <tr>
       <td>Endereços usados recentemente (até 5: texto e coordenadas)</td>
@@ -303,14 +336,24 @@
       <td>Até o usuário remover da lista, desinstalar o app ou limpar os dados</td>
       </tr>
       <tr>
-      <td>Histórico de sessões — só para quem está logado (apelido usado, papel, lugar escolhido, datas e os apelidos de quem participou; nunca a localização de ninguém)</td>
+      <td>Histórico de encontros — só para quem está logado (apelido usado, papel, lugar escolhido, datas e os apelidos de quem participou; nunca a localização de ninguém)</td>
       <td>Backend (MongoDB)</td>
       <td>Até a exclusão da conta</td>
       </tr>
       <tr>
-      <td>Tokens de sessão de grupo</td>
+      <td>Tokens do encontro</td>
       <td>Dispositivo (criptografado)</td>
-      <td>Até a sessão expirar ou o usuário sair dela depois de encerrada; no máximo 25h</td>
+      <td>Até o encontro expirar ou o usuário sair dele depois de encerrado; no máximo 31 dias</td>
+      </tr>
+      <tr>
+      <td>Versão web: tokens do encontro, token da resposta de presença e ponto de partida daquele encontro</td>
+      <td>Navegador (<code>localStorage</code>)</td>
+      <td>Até a página ser aberta depois de o encontro expirar; no máximo 35 dias</td>
+      </tr>
+      <tr>
+      <td>Versão web: último nome usado e último endereço digitado como ponto de partida (texto e coordenadas)</td>
+      <td>Navegador (<code>localStorage</code>)</td>
+      <td>Até o usuário limpar os dados do navegador</td>
       </tr>
       <tr>
       <td>Conta Google (email, name, phone, birthDate)</td>
@@ -329,7 +372,7 @@
       </tr>
       </tbody>
       </table></div>
-      <p>Sessões expiradas são apagadas automaticamente pelo índice TTL do
+      <p>Encontros expirados são apagados automaticamente pelo índice TTL do
       MongoDB — nenhuma ação manual é necessária.</p>
       <h2>7. Segurança</h2>
       <ul>
@@ -337,17 +380,17 @@
       <li>Em desenvolvimento local (emulador + backend em <code>10.0.2.2</code>), a
         conexão é HTTP plano dentro da máquina do desenvolvedor. Nenhum dado
         real de produção trafega assim.</li>
-      <li>Tokens de sessão de grupo são gerados com <code>SecureRandom</code> no backend
-        e têm escopo restrito a uma única sessão.</li>
+      <li>Tokens do encontro são gerados com <code>SecureRandom</code> no backend
+        e têm escopo restrito a um único encontro.</li>
       <li>Tokens JWT são assinados com <code>HS256</code> (chave secreta mantida no
         backend; nunca sai do servidor).</li>
       <li><strong>Dados no dispositivo</strong> ficam no sandbox do app. Os tokens de
-        autenticação (sessão de grupo + JWT access/refresh) são armazenados
+        autenticação (do encontro + JWT access/refresh) são armazenados
         em <code>EncryptedSharedPreferences</code>, com chave derivada via Android
         Keystore (AES-256 GCM). O nickname e o identificador público do
         participante ficam em <code>DataStore Preferences</code>, sem criptografia
         adicional, dentro do sandbox — outros apps não conseguem ler. Se o
-        Keystore do aparelho estiver indisponível, os tokens de sessão novos
+        Keystore do aparelho estiver indisponível, os tokens de encontro novos
         ficam só em memória, sem ir para o disco. O app não participa de
         backup em nuvem nem de transferência entre aparelhos.</li>
       <li>Logout remove os tokens locais <strong>e</strong> revoga o refresh token no
@@ -357,18 +400,20 @@
       <p>Você pode, a qualquer momento e sem custo:</p>
       <ul>
       <li><strong>Acessar</strong> os dados que o backend mantém sobre você (na prática:
-        apenas o que está numa sessão ativa — após 24h os dados são apagados
-        automaticamente).</li>
+        apenas o que está num encontro ainda no ar — passados os prazos do §6,
+        os dados são apagados automaticamente).</li>
       <li><strong>Corrigir</strong> dados incorretos.</li>
       <li><strong>Excluir</strong> seus dados antes do TTL natural:</li>
-      <li>Para <strong>dados de sessão de grupo</strong>: desinstalar o app (remove dados
+      <li>Para <strong>dados de um encontro</strong>: desinstalar o app (remove dados
           locais) e/ou enviar um e-mail ao controlador pedindo a remoção
-          imediata da sessão específica.</li>
+          imediata do encontro específico. Quem confirmou presença só pelo
+          link pode pedir a quem criou o encontro que tire o nome da lista,
+          ou escrever ao controlador.</li>
       <li>Para <strong>dados da conta Google</strong> (se logado): tocar em <strong>"Excluir
           minha conta"</strong> na tela de Perfil. A exclusão é imediata e remove
           o perfil (<code>User</code>), todos os refresh tokens e o histórico de
-          sessões da conta. Sessões de grupo ainda ativas em que a conta
-          participou continuam no banco até o TTL natural de 24h, <strong>sem
+          encontros da conta. Encontros ainda no ar em que a conta
+          participou continuam no banco até o prazo deles (§6), <strong>sem
           vínculo com a conta</strong> (ficam só o apelido e o <code>participantId</code>
           aleatório).</li>
       <li><strong>Revogar consentimento</strong> a qualquer momento pelas configurações de
@@ -409,6 +454,10 @@
       </tr>
       <tr>
       <td>Votos e preferências do quiz</td>
+      <td>Execução de contrato (inciso V)</td>
+      </tr>
+      <tr>
+      <td>Confirmação de presença ("Vou")</td>
       <td>Execução de contrato (inciso V)</td>
       </tr>
       <tr>

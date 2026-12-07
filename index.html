@@ -26,21 +26,21 @@
 
     <div class="card">
       <ol class="steps">
-        <li data-t="step1">Alguém cria a sessão e manda o link para o grupo.</li>
+        <li data-t="step1">Alguém cria o encontro e manda o link para o grupo.</li>
         <li data-t="step2">Cada pessoa informa de onde vai sair e o que está a fim.</li>
         <li data-t="step3">O app sugere lugares no meio do caminho e o grupo vota.</li>
       </ol>
     </div>
 
-    <a class="btn btn-primary" id="create-session" data-t="createSession" href="/s/?new=1">Criar uma sessão</a>
+    <a class="btn btn-primary" id="create-session" data-t="createSession" href="/s/?new=1">Criar um encontro</a>
     <a class="btn btn-primary" data-play-link data-t="getApp" href="#" hidden>Baixar na Google Play</a>
     <p class="note" data-coming-soon data-t="comingSoon" hidden>Ainda não tem o app? Ele chega em breve à Google Play.</p>
 
     <form class="card" id="code-form" autocomplete="off">
       <div class="label" data-t="haveCode">Recebeu um código?</div>
       <input type="text" id="code-input" maxlength="10" inputmode="text" autocapitalize="characters"
-             spellcheck="false" aria-label="Código da sessão" data-t-placeholder="codePlaceholder" placeholder="Ex: Q5YTS0">
-      <button class="btn btn-ghost" type="submit" data-t="enter">Entrar na sessão</button>
+             spellcheck="false" aria-label="Código do encontro" data-t-placeholder="codePlaceholder" placeholder="Ex: Q5YTS0">
+      <button class="btn btn-ghost" type="submit" data-t="enter">Entrar no encontro</button>
     </form>
   </main>
   <footer><span data-t="footer">Gather Buddy</span> · <a href="/privacidade/" data-t="privacy">Privacidade</a></footer>

@@ -9,7 +9,9 @@ que isso NÃO aconteceu.
 O cadastro tem três regiões, pensadas para os cenários de aceitação:
 
   CIDADE   lugares bons e ruins num raio de 2 km (a banca "Bar do Zezinho", o
-           restaurante que fechou, o caro demais…)
+           restaurante que fechou, o caro demais…), com horário de
+           funcionamento: o bistrô que só abre no almoço, o café que fecha
+           às 19h, o bar que vira a meia-noite
   POLO     um centrinho comercial sozinho, a ~12 km de um ponto sem nada
   ERMO     um único lugar ruim, sem mais nada em 50 km
 
@@ -56,23 +58,56 @@ def offset(base, north_m, east_m):
     return lat, lng
 
 
+EVERY_DAY = range(7)
+MON_TO_SAT = range(1, 7)
+TUE_TO_SAT = range(2, 7)
+THU_TO_SUN = (4, 5, 6, 0)
+
+
+def weekly(days, opens, closes):
+    """Períodos como a Places API devolve em currentOpeningHours.periods: dia 0 =
+    domingo; quem fecha depois da meia-noite fecha no dia seguinte."""
+    open_h, open_m = (int(x) for x in opens.split(":"))
+    close_h, close_m = (int(x) for x in closes.split(":"))
+    periods = []
+    for day in days:
+        close_day = day if (close_h, close_m) > (open_h, open_m) else (day + 1) % 7
+        periods.append({
+            "open": {"day": day, "hour": open_h, "minute": open_m},
+            "close": {"day": close_day, "hour": close_h, "minute": close_m},
+        })
+    return periods
+
+
 def place(pid, name, primary, types, base, north, east, rating=None, reviews=None, price=None,
-          status="OPERATIONAL", open_now=True):
+          status="OPERATIONAL", open_now=True, hours=None):
     lat, lng = offset(base, north, east)
     return {
         "id": pid, "name": name, "primaryType": primary, "types": types, "lat": lat, "lng": lng,
         "rating": rating, "reviews": reviews, "price": price, "status": status, "openNow": open_now,
+        "hours": hours,
     }
 
 
 PLACES = [
     # ---- CIDADE: os que devem aparecer
-    place("r1", "Cantina da Nona", "italian_restaurant", ["italian_restaurant", "restaurant", "food"], CIDADE, 300, 0, 4.6, 1840, "PRICE_LEVEL_MODERATE"),
-    place("r2", "Sushi Liberdade", "japanese_restaurant", ["japanese_restaurant", "restaurant", "food"], CIDADE, 0, 600, 4.5, 920, "PRICE_LEVEL_EXPENSIVE"),
-    place("r3", "Bistrô Jardim", "bistro", ["bistro", "restaurant", "food"], CIDADE, -500, 0, 4.4, 310, "PRICE_LEVEL_MODERATE", open_now=False),
-    place("b3", "Empório dos Vinhos", "wine_bar", ["wine_bar", "bar"], CIDADE, 200, -300, 4.7, 640, "PRICE_LEVEL_EXPENSIVE"),
-    place("b4", "Pub do Centro", "pub", ["pub", "bar"], CIDADE, -200, 400, 4.3, 1500, "PRICE_LEVEL_INEXPENSIVE"),
-    place("c1", "Café Coado", "coffee_shop", ["coffee_shop", "cafe"], CIDADE, 100, 100, 4.6, 410, "PRICE_LEVEL_INEXPENSIVE"),
+    place("r1", "Cantina da Nona", "italian_restaurant", ["italian_restaurant", "restaurant", "food"], CIDADE, 300, 0, 4.6, 1840, "PRICE_LEVEL_MODERATE",
+          hours=weekly(EVERY_DAY, "11:30", "23:00")),
+    place("r2", "Sushi Liberdade", "japanese_restaurant", ["japanese_restaurant", "restaurant", "food"], CIDADE, 0, 600, 4.5, 920, "PRICE_LEVEL_EXPENSIVE",
+          hours=weekly(EVERY_DAY, "18:00", "23:30")),
+    # Só almoço: bom, mas fechado num encontro à noite.
+    place("r3", "Bistrô Jardim", "bistro", ["bistro", "restaurant", "food"], CIDADE, -500, 0, 4.4, 310, "PRICE_LEVEL_MODERATE", open_now=False,
+          hours=weekly(MON_TO_SAT, "11:30", "15:00")),
+    # Pior que o bistrô em nota e avaliações, mas abre à noite.
+    place("r4", "Parrilla Sul", "steak_house", ["steak_house", "restaurant", "food"], CIDADE, -600, 300, 4.3, 280, "PRICE_LEVEL_MODERATE",
+          hours=weekly(EVERY_DAY, "18:00", "00:00")),
+    place("b3", "Empório dos Vinhos", "wine_bar", ["wine_bar", "bar"], CIDADE, 200, -300, 4.7, 640, "PRICE_LEVEL_EXPENSIVE",
+          hours=weekly(TUE_TO_SAT, "17:00", "00:00")),
+    place("b4", "Pub do Centro", "pub", ["pub", "bar"], CIDADE, -200, 400, 4.3, 1500, "PRICE_LEVEL_INEXPENSIVE",
+          hours=weekly(EVERY_DAY, "17:00", "02:00")),
+    place("c1", "Café Coado", "coffee_shop", ["coffee_shop", "cafe"], CIDADE, 100, 100, 4.6, 410, "PRICE_LEVEL_INEXPENSIVE",
+          hours=weekly(EVERY_DAY, "08:00", "19:00")),
+    # Sem horário cadastrado: a busca não sabe, então não descarta.
     place("m1", "Sala São Jorge", "concert_hall", ["concert_hall"], CIDADE, 700, -200, 4.6, 500),
     # ---- CIDADE: os que NÃO devem aparecer
     # A banca: o dono cadastrou como bar, mas é loja de conveniência, com duas avaliações.
@@ -89,7 +124,7 @@ PLACES = [
     place("h3", "Bar da Praça", "bar", ["bar"], POLO, 0, 700, 4.2, 260, "PRICE_LEVEL_INEXPENSIVE"),
     place("h4", "Lanchonete Ruim", "restaurant", ["restaurant", "food"], POLO, 200, 100, 2.8, 40),
     # ---- ERMO: só existe isto em 50 km
-    place("e1", "Bar do Fim do Mundo", "bar", ["bar"], ERMO, 3000, 0, 3.0, 4),
+    place("e1", "Bar do Fim do Mundo", "bar", ["bar"], ERMO, 3000, 0, 3.0, 4, hours=weekly(THU_TO_SUN, "18:00", "23:00")),
 ]
 
 CALLS = []
@@ -177,6 +212,8 @@ def to_json(p):
         "formattedAddress": "Rua do Teste, 100 - Centro, São Paulo - SP",
         "currentOpeningHours": {"openNow": p["openNow"]},
     }
+    if p["hours"]:
+        out["currentOpeningHours"]["periods"] = p["hours"]
     if p["rating"] is not None:
         out["rating"] = p["rating"]
     if p["reviews"] is not None:
