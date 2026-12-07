@@ -13,7 +13,7 @@
     pt: {
       inviteTitle: "Você foi convidado",
       inviteBody: "Abra no Gather Buddy para dizer de onde você vai sair e votar no lugar do encontro.",
-      sessionLabel: "Código da sessão",
+      sessionLabel: "Código do encontro",
       openApp: "Abrir no app",
       copyCode: "Copiar código",
       copied: "Código copiado",
@@ -23,23 +23,23 @@
       androidOnly: "O app do Gather Buddy por enquanto é só para Android — mas dá para participar pelo navegador, sem instalar nada.",
       joinWeb: "Entrar pelo navegador",
       invalidTitle: "Convite incompleto",
-      invalidBody: "Este link não tem um código de sessão válido. Peça para quem convidou mandar o link de novo.",
+      invalidBody: "Este link não tem um código de encontro válido. Peça para quem convidou mandar o link de novo.",
       homeTitle: "O ponto de encontro justo pra todo mundo",
       homeBody: "Cada um diz de onde vai sair, o app acha o meio do caminho e o grupo escolhe o lugar junto.",
-      step1: "Alguém cria a sessão e manda o link para o grupo.",
+      step1: "Alguém cria o encontro e manda o link para o grupo.",
       step2: "Cada pessoa informa de onde vai sair e o que está a fim.",
       step3: "O app sugere lugares no meio do caminho e o grupo vota.",
       haveCode: "Recebeu um código?",
       codePlaceholder: "Ex: Q5YTS0",
-      enter: "Entrar na sessão",
+      enter: "Entrar no encontro",
       footer: "Gather Buddy",
       privacy: "Privacidade",
-      createSession: "Criar uma sessão"
+      createSession: "Criar um encontro"
     },
     en: {
       inviteTitle: "You're invited",
       inviteBody: "Open it in Gather Buddy to say where you're leaving from and vote on where to meet.",
-      sessionLabel: "Session code",
+      sessionLabel: "Meetup code",
       openApp: "Open in the app",
       copyCode: "Copy code",
       copied: "Code copied",
@@ -49,22 +49,22 @@
       androidOnly: "The Gather Buddy app is Android-only for now — but you can take part in the browser, with nothing to install.",
       joinWeb: "Join in the browser",
       invalidTitle: "Incomplete invite",
-      invalidBody: "This link has no valid session code. Ask whoever invited you to send it again.",
+      invalidBody: "This link has no valid meetup code. Ask whoever invited you to send it again.",
       homeTitle: "A fair meeting point for everyone",
       homeBody: "Everyone says where they're leaving from, the app finds the middle and the group picks the place together.",
-      step1: "Someone creates the session and sends the link to the group.",
+      step1: "Someone creates the meetup and sends the link to the group.",
       step2: "Each person says where they're leaving from and what they feel like.",
       step3: "The app suggests places in the middle and the group votes.",
       haveCode: "Got a code?",
       codePlaceholder: "e.g. Q5YTS0",
-      enter: "Join session",
+      enter: "Join meetup",
       footer: "Gather Buddy",
       privacy: "Privacy",
-      createSession: "Create a session"
+      createSession: "Create a meetup"
     }
   };
 
-  /** Código de sessão válido (4 a 10 letras/números), em maiúsculas; senão null. */
+  /** Código de encontro válido (4 a 10 letras/números), em maiúsculas; senão null. */
   function parseCode(raw) {
     if (typeof raw !== "string") return null;
     var code = raw.trim().toUpperCase();
@@ -86,7 +86,7 @@
     return origin + "/j/?c=" + encodeURIComponent(code);
   }
 
-  /** Cliente web de convidados: participa da sessão sem instalar o app. */
+  /** Cliente web de convidados: participa do encontro sem instalar o app. */
   function webClientUrl(code) {
     return "/s/?c=" + encodeURIComponent(code);
   }

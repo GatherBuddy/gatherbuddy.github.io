@@ -37,7 +37,7 @@ const CALIFORNIA = { latitude: 37.4219983, longitude: -122.084 };
   const waitView = (page, name, timeout = 15000) =>
     page.waitForFunction((v) => document.getElementById('app').getAttribute('data-view') === v, name, { timeout });
 
-  // ---- host cria a sessão
+  // ---- host cria o encontro
   const created = (await call('POST', '/api/v1/group-sessions', {
     body: { hostNickname: 'Dani', radiusMeters: 2000, placesLimit: 0, hostLocation: SP_CENTRO },
   })).json;
@@ -55,7 +55,7 @@ const CALIFORNIA = { latitude: 37.4219983, longitude: -122.084 };
 
   await page.goto(`${SITE}/s/?c=${code.toLowerCase()}`);
   await waitView(page, 'join');
-  ok('entrar: pede o nome', (await page.textContent('h1')) === 'Entrar na sessão');
+  ok('entrar: pede o nome', (await page.textContent('h1')) === 'Entrar no encontro');
   ok('entrar: aviso de privacidade visível', (await page.textContent('.note')).includes('só a região aproximada de onde você sai'));
 
   // nome vazio não entra
@@ -67,15 +67,16 @@ const CALIFORNIA = { latitude: 37.4219983, longitude: -122.084 };
   await waitView(page, 'location');
   ok('localização: tela aparece depois de entrar', true);
   const saved = await page.evaluate((c) => JSON.parse(localStorage.getItem('gb.session.' + c)), code);
-  ok('credencial guardada por sessão', !!(saved && saved.participantId && saved.participantToken));
+  ok('credencial guardada por encontro, com a data em que foi salva', !!(saved && saved.savedAt) && !!(saved && saved.participantId && saved.participantToken));
 
   // ---- endereço que o geocoder não acha (texto curto não envia)
+  ok('localização: primeira vez não oferece "mesmo ponto de antes"', (await page.locator('#same-start').count()) === 0);
   await page.fill('#address', 'ab');
-  await page.click('button.btn-ghost');
+  await page.click('#use-address');
   ok('endereço curto não envia', (await view(page)) === 'location');
 
   // ---- usa o GPS do navegador
-  await page.click('button.btn-primary');
+  await page.click('#use-gps');
   await waitView(page, 'prefs');
   let s = (await call('GET', `/api/v1/group-sessions/${code}`)).json;
   let ana = s.participants.find((p) => p.nickname === 'Ana');
@@ -90,14 +91,32 @@ const CALIFORNIA = { latitude: 37.4219983, longitude: -122.084 };
     }, code));
 
   // ---- preferências (opcional)
-  await page.click('button.chip:has-text("Bar")');
-  await page.click('button.chip:has-text("Café")');
-  ok('preferências: chips marcados', (await page.getAttribute('button.chip:has-text("Bar")', 'aria-pressed')) === 'true');
+  ok('preferências: título', (await page.textContent('h1')) === 'O que vocês querem fazer?');
+  // "O que fazer" aceita várias respostas
+  await page.click('[data-category="BAR"]');
+  await page.click('[data-category="CAFE"]');
+  await page.click('[data-category="RESTAURANT"]');
+  await page.click('[data-category="RESTAURANT"]'); // marcou e desmarcou
+  ok('preferências: várias opções marcadas ao mesmo tempo',
+    (await page.getAttribute('[data-category="BAR"]', 'aria-pressed')) === 'true' &&
+    (await page.getAttribute('[data-category="CAFE"]', 'aria-pressed')) === 'true' &&
+    (await page.getAttribute('[data-category="RESTAURANT"]', 'aria-pressed')) === 'false');
+  ok('preferências: opção diz o que fazer, não o tipo de lugar', (await page.textContent('[data-category="BAR"]')) === 'Beber');
+  // clima e gasto: uma resposta só; a nova substitui; tocar de novo desmarca
+  await page.click('[data-pref="vibe:party"]');
+  await page.click('[data-pref="vibe:chill"]');
+  ok('preferências: clima tem uma resposta só', (await page.locator('[data-pref^="vibe:"][aria-pressed="true"]').count()) === 1 &&
+    (await page.getAttribute('[data-pref="vibe:chill"]', 'aria-pressed')) === 'true');
+  await page.click('[data-pref="budget:high"]');
+  await page.click('[data-pref="budget:high"]');
+  ok('preferências: tocar de novo desmarca (tanto faz)', (await page.locator('[data-pref^="budget:"][aria-pressed="true"]').count()) === 0);
+  await page.click('[data-pref="budget:mid"]');
   await page.click('button.btn-primary');
   await waitView(page, 'waiting');
   s = (await call('GET', `/api/v1/group-sessions/${code}`)).json;
   ana = s.participants.find((p) => p.nickname === 'Ana');
   ok('preferências: votos chegaram no backend', JSON.stringify([...ana.votes].sort()) === JSON.stringify(['BAR', 'CAFE']), JSON.stringify(ana.votes));
+  ok('preferências: clima e gasto chegaram no backend', ana.preferences && ana.preferences.vibe === 'chill' && ana.preferences.budget === 'mid', JSON.stringify(ana.preferences));
 
   // ---- espera: lista de participantes
   const people = await page.$$eval('.people li .who', (els) => els.map((e) => e.textContent));
@@ -127,14 +146,18 @@ const CALIFORNIA = { latitude: 37.4219983, longitude: -122.084 };
   await page.click('button:has-text("Trocar ponto de partida")');
   await waitView(page, 'location');
   await page.fill('#address', 'Rua dos Pinheiros, 500, São Paulo');
-  await page.click('button.btn-ghost');
+  await page.click('#use-address');
   await waitView(page, 'waiting');
   const startNote = await page.textContent('p.note');
   ok('endereço: mostra o endereço que o backend entendeu', startNote.startsWith('Seu ponto de partida: ') && startNote.length > 30, startNote);
   // volta pro GPS pra distância fazer sentido
   await page.click('button:has-text("Trocar ponto de partida")');
   await waitView(page, 'location');
-  await page.click('button.btn-primary');
+  const sameStart = await page.textContent('#same-start');
+  ok('lembrar de mim: o endereço digitado vira "mesmo ponto de antes"', sameStart.startsWith('Mesmo ponto de antes: ') && sameStart.length > 30, sameStart);
+  ok('lembrar de mim: o ponto guardado é só o do endereço, neste navegador',
+    await page.evaluate(() => { const l = JSON.parse(localStorage.getItem('gb.lastStart')); return typeof l.latitude === 'number' && !!l.label; }));
+  await page.click('#use-gps');
   await waitView(page, 'waiting');
   ok('GPS de novo: volta a dizer "sua localização atual"', (await page.textContent('p.note')).includes('sua localização atual'));
 
@@ -142,21 +165,78 @@ const CALIFORNIA = { latitude: 37.4219983, longitude: -122.084 };
   const finalized = await call('POST', `/api/v1/group-sessions/${code}/finalize`, { headers: host });
   ok('host finalizou', finalized.status === 200 && finalized.json.searchSession.places.length === 3, JSON.stringify(finalized.json && finalized.json.searchSession.places.length));
   await waitView(page, 'results', 20000);
+  // primeiro vem uma sugestão só, com o motivo e duas saídas
+  ok('sugestão: título e um lugar só', (await page.textContent('h1')) === 'Sugestão para o grupo' && (await page.locator('.place').count()) === 1 &&
+    (await page.locator('.place.suggested .tag').count()) === 1);
+  const reason = await page.textContent('.place .meta.reason');
+  ok('sugestão: diz por quê', reason.startsWith('Por quê: ') && reason.endsWith('.') && reason.length > 15, reason);
+  ok('sugestão: botões "Topo essa" e "Ver outras opções (2)"', (await page.textContent('#accept-suggestion')) === 'Topo essa' &&
+    (await page.textContent('#see-others')) === 'Ver outras opções (2)', await page.textContent('#see-others'));
+  ok('sugestão: os dois botões cabem na tela sem rolar', await page.evaluate(() =>
+    document.getElementById('see-others').getBoundingClientRect().bottom <= window.innerHeight));
+  ok('sugestão: avisa que entraram outros tipos de lugar', (await page.textContent('.notice')).includes('estes são de outros tipos'), await page.textContent('.notice'));
+  if (process.env.GB_SHOTS) await page.screenshot({ path: process.env.GB_SHOTS + '/sugestao.png', fullPage: true });
+  await page.click('#see-others');
+  await page.waitForSelector('#send-votes');
   const names = await page.$$eval('.place h2', (els) => els.map((e) => e.textContent));
   ok('resultados: os três lugares', names.length === 3 && names.includes('Bar do Teste') && names.includes('Café da Esquina'), JSON.stringify(names));
   ok('resultados: HTML no nome do lugar vira texto', names.includes('Restaurante <b>Negrito</b>') && (await page.$$('.place h2 b')).length === 0);
-  const firstMeta = await page.textContent('.place:first-child .meta');
-  ok('resultados: categoria e distância de mim', /km de você| m de você/.test(firstMeta), firstMeta);
+  ok('resultados: avisa que entraram outros tipos de lugar', (await page.textContent('.notice')).includes('estes são de outros tipos'), await page.textContent('.notice'));
+  ok('resultados: diz quanto anda quem vem de mais longe (por lugar, ou uma vez só se for igual em todos)',
+    (await page.locator('.place .fair').count()) === 3 || (await page.locator('#fair-common').count()) === 1);
+  ok('resultados: o primeiro lugar é a melhor opção para o grupo', (await page.locator('.place').first().locator('.tag').count()) === 1 && (await page.locator('.place .tag').count()) === 1);
+  const firstWhat = await page.textContent('.place:first-child .meta.what');
+  const firstMeta = await page.textContent('.place:first-child .meta.where');
+  ok('card enxuto: linha 1 diz o que é; linha 2, a distância de mim', ['Bar', 'Restaurante', 'Café'].includes(firstWhat) && /km de você| m de você/.test(firstMeta), firstWhat + ' / ' + firstMeta);
+  ok('card enxuto: endereço e mapa ficam em "Detalhes", fechado', (await page.textContent('.place:first-child details.more summary')) === 'Detalhes' &&
+    !(await page.locator('.place:first-child details.more').evaluate((d) => d.open)) &&
+    !(await page.locator('.place:first-child details.more a').isVisible()));
+  await page.click('.place:first-child details.more summary');
+  ok('card enxuto: tocar em "Detalhes" abre', await page.locator('.place:first-child details.more a').isVisible());
+  await page.click('.place:nth-of-type(2) button.chip:has-text("Não topo")');
+  ok('card enxuto: o detalhe aberto continua aberto depois de votar em outro card', await page.locator('.place:first-child details.more').evaluate((d) => d.open));
+  await page.click('.place:nth-of-type(2) button.chip:has-text("Não topo")');
   const maps = await page.getAttribute('.place:first-child a', 'href');
   ok('resultados: link do Google Maps', maps.startsWith('https://www.google.com/maps/search/?api=1&query='), maps);
   ok('resultados: link abre em outra aba sem referrer', (await page.getAttribute('.place:first-child a', 'rel')) === 'noopener noreferrer');
   ok('resultados: sem atribuição do Google pra lugares do OSM', (await page.$('.attribution')) === null);
 
+  // ---- avisos e detalhes que dependem do que a busca devolve (resposta alterada no caminho)
+  await page.route('**/api/v1/sessions/*', async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.anchorDistanceMeters = 12300;
+    json.categoriesRelaxed = false;
+    json.places[0].extra = { ...json.places[0].extra, rating: '4.6', userRatingCount: '1812', openNow: 'true', priceLevel: 'PRICE_LEVEL_MODERATE' };
+    json.places[1].extra = { ...json.places[1].extra, rating: '4.2', userRatingCount: '0', openNow: 'true', openAtMeetup: 'false', priceLevel: 'PRICE_LEVEL_FREE' };
+    await route.fulfill({ response, json });
+  });
+  await page.reload();
+  await waitView(page, 'results', 20000);
+  ok('polo: aviso com a distância até a região com opções', (await page.textContent('.notice')).includes('a 12,3 km'), await page.textContent('.notice'));
+  const why = await page.textContent('.place .meta.reason');
+  ok('sugestão: o motivo cita a melhor nota da lista', why.includes('tem a melhor nota da lista (4,6)'), why);
+  await page.click('#see-others');
+  await page.waitForSelector('#send-votes');
+  const metas = await page.$$eval('.place', (els) => els.map((e) => e.querySelector('.meta.what').textContent + ' | ' + ((e.querySelector('.meta.where') || {}).textContent || '')));
+  ok('card: nota, avaliações, preço e aberto agora', metas[0].includes('★ 4,6 (1.812) · $$') && metas[0].includes('Aberto agora'), metas[0]);
+  ok('card: sem avaliações não mostra contagem; "Grátis"; fechado no horário vale mais que aberto agora',
+    metas[1].includes('★ 4,2 · Grátis') && metas[1].includes('Fechado no horário') && !metas[1].includes('agora'), metas[1]);
+  ok('card: lugar sem esses dados segue como antes', !metas[2].includes('★') && !metas[2].includes('$') && !metas[2].includes('agora'), metas[2]);
+  ok('card: a contagem por extenso fica nos detalhes', (await page.textContent('.place:first-child details.more')).includes('1.812 avaliações'));
+  if (process.env.GB_SHOTS) await page.screenshot({ path: process.env.GB_SHOTS + '/lista.png', fullPage: true });
+  await page.unroute('**/api/v1/sessions/*');
+  await page.reload();
+  await waitView(page, 'results', 20000);
+  await page.click('#see-others');
+  await page.waitForSelector('#send-votes');
+
   // ---- vota
   await page.click('.place:nth-of-type(1) button.chip:has-text("Topo")');
   await page.click('.place:nth-of-type(2) button.chip:has-text("Não topo")');
   ok('voto: botão fica marcado', (await page.getAttribute('.place:nth-of-type(1) button.chip:has-text("Topo")', 'aria-pressed')) === 'true');
-  await page.click('button:has-text("Enviar votos")');
+  ok('voto: o botão diz quantos lugares foram marcados', (await page.textContent('#send-votes')) === 'Enviar votos (2)', await page.textContent('#send-votes'));
+  await page.click('#send-votes');
   await waitView(page, 'voted');
   s = (await call('GET', `/api/v1/group-sessions/${code}`)).json;
   const myVotes = s.placeVotes[saved.participantId] || [];
@@ -173,25 +253,112 @@ const CALIFORNIA = { latitude: 37.4219983, longitude: -122.084 };
   ok('sem erro de console durante o fluxo', consoleErrors.length === 0, consoleErrors.join(' | '));
   ok('nenhum alert em todo o fluxo', dialogs === 0);
 
+  ok('combinado sem data: não oferece agenda', (await page.locator('[data-action="calendar"]').count()) === 0);
   // ---- ações do combinado (pra quem participou)
   const actions = await page.$$eval('#app a[data-action]', (els) => els.map((e) => e.getAttribute('data-action')));
   ok('final: botões de como chegar e de pedir carro', actions.includes('directions') && actions.includes('ride'), JSON.stringify(actions));
   const dir = await page.getAttribute('a[data-action="directions"]', 'href');
   ok('final: rota aponta pro lugar', /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=-23\.5\d+%2C-46\.6\d+$/.test(dir), dir);
   ok('final: lugar sem telefone/site não mostra esses botões', !actions.includes('call') && !actions.includes('website'));
-  const going = await page.$$eval('#app .people .who', (els) => els.map((e) => e.textContent));
-  ok('final: lista quem vai', JSON.stringify(going) === JSON.stringify(['Dani', 'Ana']), JSON.stringify(going));
+  // ---- fechar o lugar apaga a localização de todo mundo no servidor
+  s = (await call('GET', `/api/v1/group-sessions/${code}`)).json;
+  ok('combinado: o servidor não guarda mais a localização de ninguém', s.participants.every((p) => p.location === null), JSON.stringify(s.participants.map((p) => p.location)));
+  ok('combinado: a distância "de você" continua, calculada do ponto guardado só aqui', /de você/.test(await page.textContent('.place.final .meta.where')));
+  ok('combinado: endereço e mapa à vista, sem "Detalhes"', (await page.locator('.place.final details').count()) === 0 && await page.locator('.place.final a').isVisible());
+
+  // ---- "vou": ninguém confirmou só por ter votado
+  ok('vou: começa sem ninguém confirmado e diz quem falta responder', (await page.textContent('#going .label')) === 'Quem vai (0)' &&
+    (await page.textContent('#going')).includes('Ninguém confirmou ainda.') && (await page.textContent('#no-answer')) === 'Sem resposta: Dani, Ana.', await page.textContent('#going'));
+  ok('vou: participante não precisa digitar o nome', (await page.locator('#rsvp-name').count()) === 0 && (await page.textContent('#rsvp .label')) === 'Você vai?');
+  await page.click('[data-rsvp="yes"]');
+  await page.waitForFunction(() => document.querySelector('#going .label').textContent === 'Quem vai (1)', null, { timeout: 10000 });
+  ok('vou: um toque põe o nome na lista', JSON.stringify(await page.$$eval('#going .people .who', (els) => els.map((e) => e.textContent))) === JSON.stringify(['Ana']) &&
+    (await page.getAttribute('[data-rsvp="yes"]', 'aria-pressed')) === 'true' && (await page.textContent('#no-answer')) === 'Sem resposta: Dani.');
+  s = (await call('GET', `/api/v1/group-sessions/${code}`)).json;
+  ok('vou: a resposta chegou no backend, ligada à participante', s.rsvps.length === 1 && s.rsvps[0].going === true && s.rsvps[0].participantId === saved.participantId, JSON.stringify(s.rsvps));
+  await page.click('[data-rsvp="no"]');
+  await page.waitForFunction(() => document.querySelector('#going .label').textContent === 'Quem vai (0)', null, { timeout: 10000 });
+  ok('vou: dá para mudar de ideia', (await page.textContent('#not-going')) === 'Não vão: Ana.' && (await page.getAttribute('[data-rsvp="no"]', 'aria-pressed')) === 'true');
+  await page.click('[data-rsvp="yes"]');
+  await page.waitForFunction(() => document.querySelector('#going .label').textContent === 'Quem vai (1)', null, { timeout: 10000 });
+  if (process.env.GB_SHOTS) await page.screenshot({ path: process.env.GB_SHOTS + '/combinado-participante.png', fullPage: true });
 
   // ---- card do combinado: quem abre o link sem ter participado vê o lugar escolhido
   const other = await (await newGuest()).newPage();
   await other.goto(`${SITE}/s/?c=${code}`);
   await waitView(other, 'final');
   ok('combinado: quem não participou vê o lugar escolhido', (await other.textContent('h1')) === 'Lugar escolhido' && (await other.$$('.place.final')).length === 1);
-  ok('combinado: sem pedir nome nem localização', (await other.$$('#app input')).length === 0);
+  ok('combinado: o único campo é o nome de quem quer confirmar presença', JSON.stringify(await other.$$eval('#app input', (els) => els.map((e) => e.id))) === JSON.stringify(['rsvp-name']));
   ok('combinado: sem "de você" pra quem não informou localização', !(await other.textContent('.place.final')).includes('de você'));
+  ok('combinado: quem só abriu o link vê quem já confirmou', JSON.stringify(await other.$$eval('#going .people .who', (els) => els.map((e) => e.textContent))) === JSON.stringify(['Ana']));
+  ok('combinado: visitante pode criar o próprio encontro, mas não "marcar de novo" por este grupo',
+    (await other.locator('[data-action="create"]').count()) === 1 && (await other.locator('#again').count()) === 0);
   if (process.env.GB_SHOTS) await other.screenshot({ path: process.env.GB_SHOTS + '/combinado.png', fullPage: true });
 
-  // ---- sessão finalizada mas ainda sem lugar fixado, vista de fora
+  // ---- "vou" de quem só abriu o link
+  await other.click('[data-rsvp="yes"]');
+  ok('vou (visitante): sem nome não envia', (await other.textContent('#going .label')) === 'Quem vai (1)' && (await other.evaluate(() => document.activeElement.id)) === 'rsvp-name');
+  await other.fill('#rsvp-name', '<b>Caio</b>');
+  await other.click('[data-rsvp="yes"]');
+  await other.waitForFunction(() => document.querySelector('#going .label').textContent === 'Quem vai (2)', null, { timeout: 10000 });
+  ok('vou (visitante): entra na lista, com o nome como texto', JSON.stringify(await other.$$eval('#going .people .who', (els) => els.map((e) => e.textContent))) === JSON.stringify(['Ana', '<b>Caio</b>']) &&
+    (await other.$$('#going b')).length === 0);
+  ok('vou (visitante): depois de responder, não pede o nome de novo', (await other.locator('#rsvp-name').count()) === 0);
+  await other.reload();
+  await waitView(other, 'final');
+  ok('vou (visitante): recarregar lembra a resposta', (await other.getAttribute('[data-rsvp="yes"]', 'aria-pressed')) === 'true' && (await other.locator('#rsvp-name').count()) === 0);
+  await other.click('[data-rsvp="no"]');
+  await other.waitForFunction(() => document.querySelector('#going .label').textContent === 'Quem vai (1)', null, { timeout: 10000 });
+  ok('vou (visitante): muda a resposta sem virar outra pessoa na lista', (await other.textContent('#not-going')) === 'Não vão: <b>Caio</b>.');
+  s = (await call('GET', `/api/v1/group-sessions/${code}`)).json;
+  const visitor = s.rsvps.find((r) => !r.participantId);
+  ok('vou (visitante): leitura pública não devolve o token de ninguém', s.rsvps.length === 2 && !!visitor && !JSON.stringify(s).includes('oken'), JSON.stringify(s.rsvps));
+  ok('vou (visitante): quem não tem o token não muda a resposta dos outros',
+    (await call('POST', `/api/v1/group-sessions/${code}/rsvps/${visitor.id}`, { headers: { 'X-Rsvp-Token': 'errado' }, body: { going: true } })).status === 403);
+  // quem criou tira um nome de visitante da lista
+  const removed = await call('DELETE', `/api/v1/group-sessions/${code}/rsvps/${visitor.id}`, { headers: host });
+  ok('vou (visitante): quem criou tira o nome da lista', removed.status === 200 && removed.json.rsvps.length === 1);
+  await other.reload();
+  await waitView(other, 'final');
+  ok('vou (visitante): tirado da lista, a página volta a pedir o nome', (await other.locator('#rsvp-name').count()) === 1 && (await other.locator('#not-going').count()) === 0);
+
+  // ---- marcar de novo com o mesmo grupo: a convidada cria o próximo
+  ok('marcar de novo: botão para quem participou', (await page.textContent('#again')) === 'Marcar de novo com o mesmo grupo');
+  await page.click('#again');
+  await waitView(page, 'create');
+  ok('marcar de novo: tela só pergunta quando', (await page.textContent('h1')) === 'Marcar de novo' && (await page.$$('#app input:not([hidden])')).length === 0 &&
+    (await page.locator('[data-planned]').count()) === 3);
+  await page.click('button:has-text("Voltar")');
+  await waitView(page, 'final');
+  ok('marcar de novo: "Voltar" devolve ao combinado', (await page.locator('.place.final').count()) === 1);
+  await page.click('#again');
+  await waitView(page, 'create');
+  await page.click('#create-next');
+  await waitView(page, 'location', 15000);
+  const nextCode = new URL(page.url()).searchParams.get('c');
+  ok('marcar de novo: a página passa a ser a do encontro novo', !!nextCode && nextCode !== code, page.url());
+  ok('marcar de novo: oferece o mesmo ponto de partida de antes', (await page.locator('#same-start').count()) === 1);
+  const next = (await call('GET', `/api/v1/group-sessions/${nextCode}`)).json;
+  ok('marcar de novo: quem marcou é quem cria o novo, com o mesmo nome e raio', next.status === 'OPEN' && next.participants.length === 1 &&
+    next.participants[0].nickname === 'Ana' && next.radiusMeters === 2000, JSON.stringify({ st: next.status, p: next.participants.map((x) => x.nickname), r: next.radiusMeters }));
+  await page.click('#same-start');
+  await waitView(page, 'prefs');
+  await page.click('button:has-text("Pular")');
+  await waitView(page, 'waiting');
+  ok('marcar de novo: com um toque no ponto de antes já está na espera, com o link de convite', (await page.textContent('h1')) === 'Chame o grupo' &&
+    (await page.textContent('#invite-link')).endsWith('/j/?c=' + nextCode));
+  // quem abre o link do combinado antigo é levado para o novo
+  await other.reload();
+  await waitView(other, 'final');
+  ok('marcar de novo: o combinado antigo aponta para o próximo encontro', (await other.textContent('#next-meetup .label')) === 'O próximo encontro deste grupo já foi marcado' &&
+    (await other.getAttribute('[data-action="next"]', 'href')) === '/s/?c=' + nextCode);
+  await other.click('[data-action="next"]');
+  await waitView(other, 'join');
+  ok('marcar de novo: o link leva direto para entrar no novo', new URL(other.url()).searchParams.get('c') === nextCode);
+  const twice = await call('POST', `/api/v1/group-sessions/${code}/participants/${saved.participantId}/next`, { headers: { 'X-Participant-Token': saved.participantToken }, body: {} });
+  ok('marcar de novo: não cria dois "próximos" para o mesmo encontro', twice.status === 409, String(twice.status));
+
+  // ---- busca feita mas ainda sem lugar fixado, vista de fora
   const created3 = (await call('POST', '/api/v1/group-sessions', { body: { hostNickname: 'Host', radiusMeters: 2000, placesLimit: 0, hostLocation: SP_CENTRO } })).json;
   await call('POST', `/api/v1/group-sessions/${created3.session.id}/finalize`, { headers: { 'X-Host-Token': created3.hostToken } });
   await other.goto(`${SITE}/s/?c=${created3.session.id}`);
@@ -206,10 +373,10 @@ const CALIFORNIA = { latitude: 37.4219983, longitude: -122.084 };
   // ---- código que não existe / sem código
   await other.goto(`${SITE}/s/?c=ZZZZ99`);
   await waitView(other, 'missing');
-  ok('código inexistente: "Sessão não encontrada"', (await other.textContent('h1')) === 'Sessão não encontrada');
+  ok('código inexistente: "Não achamos esse encontro"', (await other.textContent('h1')) === 'Não achamos esse encontro');
   await other.goto(`${SITE}/s/`);
   await waitView(other, 'missing');
-  ok('sem código: "Sessão não encontrada"', true);
+  ok('sem código: "Não achamos esse encontro"', true);
   await other.goto(`${SITE}/s/?c=${encodeURIComponent('<script>alert(1)</script>')}`);
   await waitView(other, 'missing');
   ok('código inválido: não chama o backend nem injeta nada', true);
@@ -219,15 +386,15 @@ const CALIFORNIA = { latitude: 37.4219983, longitude: -122.084 };
   const en = await (await newGuest({ locale: 'en-US', denyGps: true })).newPage();
   await en.goto(`${SITE}/s/?c=${created2.session.id}`);
   await waitView(en, 'join');
-  ok('inglês: título', (await en.textContent('h1')) === 'Join the session');
+  ok('inglês: título', (await en.textContent('h1')) === 'Join the meetup');
   await en.fill('#nickname', 'Bob');
   await en.click('button.btn-primary');
   await waitView(en, 'location');
-  await en.click('button.btn-primary');
+  await en.click('#use-gps');
   await en.waitForSelector('.error', { timeout: 10000 });
   ok('GPS negado: explica e oferece o endereço', (await en.textContent('.error')).includes("didn't allow location"));
   await en.fill('#address', 'Avenida Paulista 1000');
-  await en.click('button.btn-ghost');
+  await en.click('#use-address');
   await waitView(en, 'prefs');
   await en.click('button:has-text("Skip")');
   await waitView(en, 'waiting');
